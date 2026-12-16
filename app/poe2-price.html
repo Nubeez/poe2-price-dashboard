@@ -276,7 +276,8 @@ button.ver{border:1px solid var(--line-2);background:transparent;color:inherit;f
 .tgt-body{padding:14px 20px 18px;display:grid;gap:12px}
 .timport{display:flex;gap:8px;flex-wrap:wrap}
 .timport input{flex:1 1 320px;min-width:0;background:var(--panel-2);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px;color:var(--text)}
-.tmsg{margin:0;font-size:13px;color:var(--muted)} .tmsg.ok{color:var(--good)} .tmsg.err{color:var(--bad)}
+.tmsg{margin:0;font-size:13px;color:var(--muted)} .tmsg.ok{color:var(--good)} .tmsg.err{color:var(--bad)} .tmsg.info{color:var(--text)}
+.tmsg-act{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
 .thint{margin:0;font-size:13px;color:var(--muted);max-width:760px}
 .tbulk{border:1px solid var(--accent);background:var(--accent-soft);border-radius:8px;padding:10px 12px;font-size:13.5px;display:grid;gap:4px}
 .tjudge{border:1px solid var(--line-2);border-radius:10px;padding:12px 14px;background:var(--panel-2)}
@@ -869,7 +870,7 @@ body.tgt-flash .tgt{animation:tflash 1.2s ease-out 2}
   }
   function itemStats(it) {
     var st = { slot: slotOf(it), phys: 0, ele: { fire: 0, cold: 0, lightning: 0, chaos: 0 }, aps: 0, crit: 0, dps: 0, pdps: 0, edps: 0, weapon: false,
-      reqLevel: null, skills: {}, incPhys: 0, critDmg: 0, critInc: 0, life: 0, mana: 0, es: 0, armour: 0, evasion: 0,
+      reqLevel: null, skills: {}, incPhys: 0, aspInc: 0, critDmg: 0, critInc: 0, life: 0, mana: 0, es: 0, armour: 0, evasion: 0,
       res: { fire: 0, cold: 0, lightning: 0, chaos: 0 }, attr: { str: 0, dex: 0, int: 0 }, ms: 0, block: 0, spirit: 0,
       prefix: 0, suffix: 0, advanced: false, maxAffix: it.rarity === 'rare' ? 3 : it.rarity === 'magic' ? 1 : 0 };
     var hasDmg = false;
@@ -904,6 +905,7 @@ body.tgt-flash .tgt{animation:tflash 1.2s ease-out 2}
       }
       if ((m = /^물리 피해 (\d+)% 증가/.exec(t)) || (m = /^(\d+)% increased Physical Damage/i.exec(t))) { st.incPhys += +m[1]; return; }
       if ((m = /^치명타 피해 보너스 \+(\d+)%/.exec(t)) || (m = /^\+(\d+)% to Critical (?:Damage|Strike Multiplier)/i.exec(t))) { st.critDmg += +m[1]; return; }
+      if ((m = /^공격 속도 (\d+)% 증가/.exec(t)) || (m = /^(\d+)% increased Attack Speed$/i.exec(t))) { st.aspInc += +m[1]; return; }
       if ((m = /^치명타 확률 (\d+)% 증가/.exec(t)) || (m = /^(\d+)% increased Critical (?:Hit|Strike) Chance/i.exec(t))) { st.critInc += +m[1]; return; }
       if ((m = /^최대 생명력 \+(\d+)/.exec(t)) || (m = /^\+(\d+) to maximum Life/i.exec(t))) { st.life += +m[1]; return; }
       if ((m = /^최대 마나 \+(\d+)/.exec(t)) || (m = /^\+(\d+) to maximum Mana/i.exec(t))) { st.mana += +m[1]; return; }
@@ -1047,6 +1049,72 @@ body.tgt-flash .tgt{animation:tflash 1.2s ease-out 2}
     });
     return list;
   }
+  // Path of Building 코드(poe.ninja 캐릭터 페이지의 공식 내보내기)를 푼 XML → ninjaGear와 같은 목록. cats = { 영문 베이스: 분류 }
+  var POB_SLOT = { 'Weapon 1': 'Weapon', 'Weapon 2': 'Offhand', 'Weapon 1 Swap': 'Weapon2', 'Weapon 2 Swap': 'Offhand2', Helmet: 'Helm', 'Body Armour': 'BodyArmour',
+    Gloves: 'Gloves', Boots: 'Boots', Amulet: 'Amulet', 'Ring 1': 'Ring', 'Ring 2': 'Ring2', Belt: 'Belt' };
+  var WEAPON_KW = [[/\bTrap$/, 'Traps'], [/\bClaw$/, 'Claws'], [/\bDagger$/, 'Daggers'], [/\bWand$/, 'Wands'], [/\bSceptre$/, 'Sceptres'], [/\bQuarterstaff$/, 'Quarterstaves'],
+    [/\bStaff$/, 'Staves'], [/\bCrossbow$/, 'Crossbows'], [/bow$/i, 'Bows'], [/\bSpear$/, 'Spears'], [/\bFlail$/, 'Flails'], [/\bTalisman$/, 'Talismans'], [/\bQuiver$/, 'Quivers'], [/\bFocus$/, 'Foci']];
+  function xmlText(t) { return String(t).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(\d+);/g, function (m, n) { return String.fromCharCode(+n); }).replace(/&amp;/g, '&'); }
+  function attr(tag, k) { var m = new RegExp('\\b' + k + '="([^"]*)"').exec(tag); return m ? xmlText(m[1]) : ''; }
+  function pobClass(base, cats) {
+    var c = cats && own(cats, base) ? cats[base] : '';
+    if (c && !/^(Weapon|Armour|Accessory)$/.test(c)) return c;
+    for (var i = 0; i < WEAPON_KW.length; i++) if (WEAPON_KW[i][0].test(base)) return WEAPON_KW[i][1];
+    return '';
+  }
+  function pobItem(text, inv, cats) {
+    var L = xmlText(text).split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
+    var rar = /^Rarity:\s*(\w+)/i.exec(L[0] || ''); if (!rar) return null;
+    rar = rar[1].charAt(0).toUpperCase() + rar[1].slice(1).toLowerCase();
+    var i = 1, name = '', base = '';
+    if (/^(Rare|Unique)$/.test(rar)) { name = L[1] || ''; base = L[2] || ''; i = 3; }
+    else { base = L[1] || ''; i = 2; if (cats) { var best = ''; Object.keys(cats).forEach(function (b) { if (b.length > best.length && base.indexOf(b) >= 0) best = b; }); if (best) base = best; } }
+    var d = { inventoryId: inv, rarity: rar, name: name, typeLine: base, properties: [{ name: '' }], requirements: [], enchantMods: [], runeMods: [], implicitMods: [], fracturedMods: [], explicitMods: [], desecratedMods: [], craftedMods: [] };
+    var nImp = 0;
+    for (; i < L.length; i++) {
+      var kv = /^([A-Za-z ]+):\s*(.*)$/.exec(L[i]);
+      if (!kv) break;
+      var k = kv[1], v = kv[2];
+      if (k === 'Implicits') { nImp = parseInt(v, 10) || 0; i++; break; }
+      if (/^(Armour|Evasion|Energy Shield|Ward)$/.test(k)) d.properties.push({ name: k === 'Evasion' ? 'Evasion Rating' : k, values: [[v]] });
+      else if (k === 'LevelReq') d.requirements.push({ name: 'Level', values: [[v]] });
+      else if (k === 'Item Level') d.ilvl = parseInt(v, 10) || 0;
+    }
+    for (var n = 0; i < L.length; i++, n++) {
+      var line = L[i], tags = [], m;
+      if (/^Corrupted$/i.test(line)) { d.corrupted = true; continue; }
+      while ((m = /^\{([^}]*)\}/.exec(line))) { tags.push(m[1].split(':')[0].toLowerCase()); line = line.slice(m[0].length); }
+      if (!line) continue;
+      var has = function (t) { return tags.indexOf(t) >= 0; };
+      if (has('rune')) d.runeMods.push(line);
+      else if (has('enchant')) d.enchantMods.push(line);
+      else if (n < nImp) d.implicitMods.push(line);
+      else if (has('fractured')) d.fracturedMods.push(line);
+      else if (has('desecrated')) d.desecratedMods.push(line);
+      else if (has('crafted')) d.craftedMods.push(line);
+      else d.explicitMods.push(line);
+    }
+    if (/^(Weapon|Offhand)2?$/.test(inv)) d.properties[0].name = pobClass(base, cats);
+    return d;
+  }
+  function pobGear(xml, cats) {
+    xml = String(xml || '');
+    if (xml.indexOf('<PathOfBuilding') < 0) return null;
+    var body = (/<Items\b[^>]*>([\s\S]*?)<\/Items>/.exec(xml) || [])[1] || '';
+    var active = attr((/<Items\b[^>]*>/.exec(xml) || [''])[0], 'activeItemSet');
+    var setBody = body, sets = body.match(/<ItemSet\b[^>]*>[\s\S]*?<\/ItemSet>/g) || [];
+    if (sets.length) setBody = sets.filter(function (st) { return attr(st, 'id') === active; })[0] || sets[0];
+    var items = {}, re = /<Item\b[^>]*\bid="(\d+)"[^>]*>([\s\S]*?)<\/Item>/g, m;
+    while ((m = re.exec(body))) items[m[1]] = m[2].replace(/<[^>]+\/>/g, '');
+    var out = [], sre = /<Slot\b[^>]*\/>/g;
+    while ((m = sre.exec(setBody))) {
+      var nm = attr(m[0], 'name'), id = attr(m[0], 'itemId');
+      if (!own(POB_SLOT, nm) || !id || id === '0' || !items[id]) continue;
+      var d = pobItem(items[id], POB_SLOT[nm], cats); if (d) out.push({ itemData: d });
+    }
+    var lv = /<Build\b[^>]*\blevel="(\d+)"/.exec(xml), cls = /<Build\b[^>]*\bascendClassName="([^"]*)"/.exec(xml);
+    return { items: out, level: lv ? +lv[1] : 0, class: cls ? cls[1] : '' };
+  }
   var SKILL_KO = { projectile: '투사체', spell: '주문', melee: '근접', minion: '소환수', fire: '화염', cold: '냉기', lightning: '번개', chaos: '카오스', physical: '물리', trap: '덫', attack: '공격' };
   function skillVal(skills, cat) {
     var v = 0, k = SKILL_KO[String(cat).toLowerCase()] || cat;
@@ -1054,6 +1122,7 @@ body.tgt-flash .tgt{animation:tflash 1.2s ease-out 2}
     if (k !== '모든') v += skills['모든'] || 0;
     return v;
   }
+  var WEAPON_G = /^(trap|crossbow|bow|claw|dagger|twosword|onesword|twoaxe|oneaxe|twomace|onemace|spear|flail|warstaff|talisman|wand|sceptre|staff)$/;
   function targetScore(tIt, cIt) {
     var A = itemStats(tIt), B = itemStats(cIt), rows = [], tot = 0, got = 0;
     function add(label, t, c, w, fmt) {
@@ -1065,6 +1134,12 @@ body.tgt-flash .tgt{animation:tflash 1.2s ease-out 2}
       add('DPS', Math.round(A.dps), Math.round(B.dps), 100 / A.dps, 'int');
       add('치명타 확률', A.crit, B.crit, 1, 'pct');
       add('치명타 피해 보너스', A.critDmg, B.critDmg, 0.3, 'ppct');
+    } else if (WEAPON_G.test(gearGroup(A.slot) || '')) {
+      // Path of Building 코드로 받은 무기 목표: 기본 피해가 없어서 옵션 수치로만 비교
+      add('물리 피해 증가', A.incPhys, B.incPhys, 1, 'pct');
+      add('공격 속도 증가', A.aspInc, B.aspInc, 2, 'pct');
+      add('치명타 확률 증가', A.critInc, B.critInc, 0.5, 'pct');
+      add('치명타 피해 보너스', A.critDmg, B.critDmg, 1, 'ppct');
     } else {
       [['life', '최대 생명력', 1 / 5], ['es', '에너지 보호막', 1 / 8], ['armour', '방어도', 1 / 40], ['evasion', '회피', 1 / 40], ['mana', '최대 마나', 1 / 10],
         ['spirit', '정신력', 1 / 5], ['ms', '이동 속도', 2, 'pct'], ['block', '막기 확률', 1, 'pct']].forEach(function (w) { add(w[1], A[w[0]], B[w[0]], w[2], w[3]); });
@@ -1079,7 +1154,7 @@ body.tgt-flash .tgt{animation:tflash 1.2s ease-out 2}
     return { pct: tot ? Math.round(got / tot * 100) : null, rows: rows, weapon: A.weapon };
   }
 
-  var api = { stripTags: stripTags, gearGroup: gearGroup, GROUP_KO: GROUP_KO, ninjaToText: ninjaToText, ninjaGear: ninjaGear, targetScore: targetScore, isGear: isGear, slotOf: slotOf, itemStats: itemStats, compareItems: compareItems, sameItem: sameItem, currencyKo: currencyKo, slug: slug, parseItem: parseItem, norm: norm, lev: lev, subDist: subDist, ratio: ratio, buildIndex: buildIndex, matchLines: matchLines,
+  var api = { pobGear: pobGear, pobItem: pobItem, stripTags: stripTags, gearGroup: gearGroup, GROUP_KO: GROUP_KO, ninjaToText: ninjaToText, ninjaGear: ninjaGear, targetScore: targetScore, isGear: isGear, slotOf: slotOf, itemStats: itemStats, compareItems: compareItems, sameItem: sameItem, currencyKo: currencyKo, slug: slug, parseItem: parseItem, norm: norm, lev: lev, subDist: subDist, ratio: ratio, buildIndex: buildIndex, matchLines: matchLines,
     search: search, emptyMarket: emptyMarket, ingestStash: ingestStash, ingestExchange: ingestExchange, lookup: lookup };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.PoeCore = api;
@@ -1206,6 +1281,7 @@ $('refresh').addEventListener('click', function(){
 
 /* ---------- 아이템 글자 입력 (게임 Ctrl+C 자동 받기, 또는 이 화면에 Ctrl+V) ---------- */
 document.addEventListener('paste', function(e){
+  if (e.clipboardData && !gate.on && (function(t){ return tryPob(t) || tryNinjaJson(t); })(e.clipboardData.getData('text/plain'))) { e.preventDefault(); return; }   // poe.ninja 장비 데이터는 어디에 붙여넣어도 받음
   if (e.target && (e.target.id === 'q' || /^(INPUT|TEXTAREA)$/.test(e.target.tagName))) return; // 입력칸 붙여넣기는 그대로 (쿠키 칸 포함)
   if (gate.on) return;
   var dt = e.clipboardData; if (!dt) return;
@@ -1395,7 +1471,7 @@ function loadTargets(){
 var tgt = loadTargets();
 function saveTargets(){ try { localStorage.setItem(TGT_KEY, JSON.stringify(tgt)); } catch (e) {} }
 var bulk = { on: false, saved: {}, count: 0, timer: null, last: '' };
-var tstate = { msg: null, busy: false, judge: null, alertKey: null, sndBlocked: false };
+var tstate = { msg: null, pending: null, pob: null, busy: false, judge: null, alertKey: null, sndBlocked: false };
 
 function parseNinjaLink(u){
   var url; try { url = new URL(String(u || '').trim()); } catch (e) { return null; }
@@ -1416,14 +1492,68 @@ function fetchNinja(link){
       if (r.status === 403) { onTokenLost(); return Promise.reject({ error: 'token' }); }
       return r.json().catch(function(){ return { ok: false, error: 'network' }; });
     }).then(function(j){
-      var c = j && (j.charModel || (Array.isArray(j.items) ? j : null));
-      if (!c) return Promise.reject(j && j.error ? j : { error: 'network' });
-      var list = C.ninjaGear(c);
-      if (!list.length) return Promise.reject({ error: 'empty' });
-      // 무기 1번 칸 먼저 (2번 무기 세트는 뒤)
-      list.sort(function(a, b){ return (/2$/.test(a.slot) ? 1 : 0) - (/2$/.test(b.slot) ? 1 : 0); });
-      return { L: L, c: c, list: list };
+      var r = ninjaParse(j, L);
+      return r.error ? Promise.reject(r.error === 'network' && j && j.error ? j : r) : r;
     });
+}
+// poe.ninja 장비 JSON(프로필 {type,charModel} 또는 빌드 {items…}) → { L, c, list } / { error }
+function ninjaParse(j, L){
+  if (j && j.type === 'notFetched') return { error: 'notfetched' };
+  var c = j && (j.charModel || (Array.isArray(j.items) ? j : null));
+  if (!c) return { error: 'network' };
+  var list = C.ninjaGear(c);
+  if (!list.length) return { error: 'empty' };
+  // 무기 1번 칸 먼저 (2번 무기 세트는 뒤)
+  list.sort(function(a, b){ return (/2$/.test(a.slot) ? 1 : 0) - (/2$/.test(b.slot) ? 1 : 0); });
+  return { L: L || { name: c.name || '' }, c: c, list: list };
+}
+// 막혔을 때: 사용자가 브라우저로 연 장비 데이터 페이지에서 Ctrl+A, Ctrl+C 한 글자를 이 화면에 붙여넣으면 가져옴
+function tryNinjaJson(txt){
+  var t = String(txt || '').trim();
+  if (t.charAt(0) !== '{' || t.length < 20) return false;
+  var j; try { j = JSON.parse(t); } catch (e) { return false; }
+  if (!j || !(j.charModel || j.type || Array.isArray(j.items))) return false;
+  var p = tstate.pending || { asTarget: true, L: null };
+  var r = ninjaParse(j, p.L);
+  if (r.error) { tstate.msg = { kind: 'err', text: ninjaErr(r) }; drawTgt(); return true; }
+  tstate.pending = null;
+  importDone(r, p.asTarget);
+  var tp = $('tgtPanel'); if (tp && tp.scrollIntoView) tp.scrollIntoView({ block: 'start' });
+  return true;
+}
+// Path of Building 코드(poe.ninja 캐릭터 페이지의 「PATH OF BUILDING 가져오기 코드」 복사): base64url + zlib → XML → 장비
+var BASECAT = null;
+function baseCats(){ if (!BASECAT) { BASECAT = {}; try { JSON.parse(document.getElementById('dict').textContent).i.forEach(function(x){ BASECAT[x[1]] = x[2]; }); } catch (e) {} } return BASECAT; }
+function pobDecode(code){
+  var b64 = code.replace(/-/g, '+').replace(/_/g, '/'); while (b64.length % 4) b64 += '=';
+  var bin = atob(b64), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  if (typeof DecompressionStream === 'undefined') return Promise.reject(new Error('old'));
+  return new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate'))).text();
+}
+function tryPob(txt){
+  var t = String(txt || '').trim();
+  if (!/^eN[A-Za-z0-9_\-]{200,}$/.test(t)) return false;
+  var p = tstate.pending;
+  pobDecode(t).then(function(xml){
+    var P = C.pobGear(xml, baseCats());
+    if (!P) throw new Error('xml');
+    var list = C.ninjaGear(P);
+    if (!list.length) { tstate.msg = { kind: 'err', text: 'Path of Building 코드에 착용 장비가 없어요.' }; tstate.pob = null; drawTgt(); return; }
+    list.sort(function(a, b){ return (/2$/.test(a.slot) ? 1 : 0) - (/2$/.test(b.slot) ? 1 : 0); });
+    var res = { L: (p && p.L) || { name: '' }, c: { name: (p && p.L && p.L.name) || 'Path of Building 코드', level: P.level, class: P.class }, list: list };
+    var tp = $('tgtPanel'); if (tp && tp.scrollIntoView) tp.scrollIntoView({ block: 'start' });
+    if (p) { tstate.pending = null; tstate.pob = null; importDone(res, p.asTarget); return; }
+    tstate.pob = res;
+    tstate.msg = { kind: 'info', text: 'Path of Building 코드를 받았어요 (장비 ' + list.length + '개' + (P.level ? ', 레벨 ' + P.level : '') + (P.class ? ' ' + P.class : '') + '). 어떻게 저장할까요?' };
+    drawTgt();
+  }).catch(function(e){ tstate.pob = null; tstate.msg = { kind: 'err', text: e && e.message === 'old' ? '이 브라우저는 Path of Building 코드를 풀 수 없어요. 크롬이나 엣지 최신 버전으로 열어 주세요.' : 'Path of Building 코드를 읽지 못했어요. 코드를 통째로 다시 복사해 주세요.' }; drawTgt(); });
+  return true;
+}
+function importDone(res, asTarget){
+  var who = (res.c.name || res.L.name) + (res.c.level ? ' (레벨 ' + res.c.level + ')' : '');
+  if (asTarget) { importAsTargets(res); tstate.msg = { kind: 'ok', text: who + '의 장비 ' + res.list.length + '개를 목표로 저장했어요. 이제 템을 Ctrl+C 하면 목표 대비 몇 %인지 알려 드려요.' }; }
+  else { var n = importAsEquipped(res); tstate.msg = { kind: 'ok', text: who + '의 장비를 내 착용 장비로 저장했어요 (' + n + '부위, 그 부위의 예전 저장분은 바뀜).' }; }
+  drawTgt(); drawCompare();
 }
 function ninjaErr(e){
   var k = e && e.error;
@@ -1434,6 +1564,7 @@ function ninjaErr(e){
   if (k === 'format') return 'poe.ninja 페이지 모양이 바뀌어서 읽지 못했어요. 업데이트가 필요해요.';
   if (k === 'empty') return '이 캐릭터는 착용 장비가 없어요.';
   if (k === 'bad') return '링크의 계정·캐릭터 이름을 읽지 못했어요.';
+  if (k === 'blocked') return 'poe.ninja가 프로그램의 직접 접속을 막았어요. 이 링크는 프로필 링크(poe.ninja/poe2/profile/…)로 바꿔 넣어 보세요.';
   return 'poe.ninja에 연결하지 못했어요. 인터넷과 실행 창을 확인해 주세요.';
 }
 function canonKey(slot){
@@ -1458,13 +1589,17 @@ function runImport(asTarget){
   var inp = $('nlink'); if (!inp || tstate.busy) return;
   var link = inp.value;
   tstate.busy = true; tstate.msg = { kind: 'busy', text: 'poe.ninja에서 장비를 받는 중이에요' }; drawTgt();
-  fetchNinja(link).then(function(res){
+  tstate.pending = null;
+  fetchNinja(link).then(function(res){ tstate.busy = false; importDone(res, asTarget); }, function(e){
     tstate.busy = false;
-    var who = (res.c.name || res.L.name) + (res.c.level ? ' (레벨 ' + res.c.level + ')' : '');
-    if (asTarget) { importAsTargets(res); tstate.msg = { kind: 'ok', text: who + '의 장비 ' + res.list.length + '개를 목표로 저장했어요. 이제 템을 Ctrl+C 하면 목표 대비 몇 %인지 알려 드려요.' }; }
-    else { var n = importAsEquipped(res); tstate.msg = { kind: 'ok', text: who + '의 장비를 내 착용 장비로 저장했어요 (' + n + '부위, 그 부위의 예전 저장분은 바뀜).' }; }
-    drawTgt(); drawCompare();
-  }, function(e){ tstate.busy = false; tstate.msg = { kind: 'err', text: ninjaErr(e) }; drawTgt(); });
+    if (e && e.error === 'blocked') {
+      var L = parseNinjaLink(link);
+      tstate.pending = { asTarget: asTarget, L: L };
+      tstate.msg = { kind: 'info', text: 'poe.ninja가 프로그램의 직접 접속을 막아서 링크로는 못 받아요. 대신 그 캐릭터 페이지에서 「PATH OF BUILDING 가져오기 코드」 옆 복사 버튼만 누르면 바로 ' + (asTarget ? '목표로' : '내 착용 장비로') + ' 저장돼요.',
+        open: L ? String(link).trim() : '', openLabel: '캐릭터 페이지 열기' };
+    } else tstate.msg = { kind: 'err', text: ninjaErr(e) };
+    drawTgt();
+  });
 }
 
 /* 연속 저장: 켜 두면 장비를 Ctrl+C 할 때마다 그 부위의 착용 장비로 바로 저장 (켠 뒤 처음 저장하는 부위는 예전 것을 비움) */
@@ -1544,10 +1679,11 @@ function drawTgt(){
     '<span class="mut"> 저장 ' + bulk.count + '개' + (bulk.last ? ' · 방금: ' + esc(bulk.last) : '') + ' · 5분 동안 없으면 저절로 꺼져요</span></div>';
   h += judgeHtml();
   if (tstate.sndBlocked) h += '<p class="tj-warn">브라우저가 알림 소리를 막았어요. 대시보드 화면을 한 번 클릭하면 다음부터 소리가 나요.</p>';
-  h += '<div class="timport"><input id="nlink" type="url" spellcheck="false" autocomplete="off" placeholder="poe.ninja 캐릭터 링크 붙여넣기 (프로필·빌드 순위 둘 다 돼요)" aria-label="poe.ninja 캐릭터 링크">' +
+  h += '<div class="timport"><input id="nlink" type="url" spellcheck="false" autocomplete="off" placeholder="또는 poe.ninja 캐릭터 링크 붙여넣기" aria-label="poe.ninja 캐릭터 링크">' +
     '<button class="btn primary" type="button" id="asTarget"' + (tstate.busy ? ' disabled' : '') + '>목표 장비로 저장</button>' +
     '<button class="btn" type="button" id="asEquip"' + (tstate.busy ? ' disabled' : '') + '>내 착용 장비로 저장</button></div>';
-  if (tstate.msg) h += '<p class="tmsg ' + tstate.msg.kind + '">' + esc(tstate.msg.text) + '</p>';
+  if (tstate.msg) h += '<p class="tmsg ' + tstate.msg.kind + '">' + esc(tstate.msg.text) + (tstate.msg.open ? ' <a class="btn sm" target="_blank" rel="noopener noreferrer" href="' + esc(tstate.msg.open) + '">' + esc(tstate.msg.openLabel || '열기') + '</a>' : '') + '</p>';
+  if (tstate.pob) h += '<div class="tmsg-act"><button class="btn primary sm" type="button" id="pobT">목표 장비로 저장</button><button class="btn sm" type="button" id="pobE">내 착용 장비로 저장</button><button class="btn sm" type="button" id="pobX">취소</button></div>';
   if (tgt.items.length) {
     var s = tgt.src || {};
     h += '<div class="tlist"><div class="tl-head"><b>목표: ' + esc(s.name || '') + '</b>' + (s.level ? ' <span class="mut">레벨 ' + s.level + (s.cls ? ' ' + esc(s.cls) : '') + '</span>' : '') +
@@ -1557,7 +1693,7 @@ function drawTgt(){
       '<label class="check"><input type="checkbox" id="tSnd"' + (tgt.snd ? ' checked' : '') + '> 소리 알림</label>' +
       '<button class="btn sm" type="button" id="tTest">소리 시험</button><span class="grow"></span><button class="btn sm" type="button" id="tClear">목표 지우기</button></div></div>';
   } else {
-    h += '<p class="thint">따라 할 빌드의 poe.ninja 캐릭터 링크를 넣고 <b>목표 장비로 저장</b>을 누르세요. 템을 먹고 Ctrl+C 하면 같은 부위 목표의 몇 %인지 알려 주고, 기준을 넘으면 소리로 알려 드려요. 내 캐릭터 링크로 <b>내 착용 장비로 저장</b>을 누르면 착용 장비를 한 번에 저장해요.</p>';
+    h += '<p class="thint"><b>가져오는 법:</b> poe.ninja 캐릭터 페이지에서 「PATH OF BUILDING 가져오기 코드」 옆 <b>복사</b> 버튼을 누르면 이 화면이 바로 받아서 <b>목표 장비</b>로 할지 <b>내 착용 장비</b>로 할지 물어봐요 (대시보드는 켜 두기만 하면 돼요). 목표로 저장한 뒤 템을 먹고 Ctrl+C 하면 같은 부위 목표의 몇 %인지 알려 주고, 기준을 넘으면 소리로 알려 드려요.</p>';
   }
   var keep = $('nlink') ? $('nlink').value : '';
   box.innerHTML = h;
@@ -1565,6 +1701,11 @@ function drawTgt(){
   $('asTarget').addEventListener('click', function(){ runImport(true); });
   $('asEquip').addEventListener('click', function(){ runImport(false); });
   $('nlink').addEventListener('keydown', function(e){ if (e.key === 'Enter') runImport(true); });
+  if (tstate.pob) {
+    $('pobT').addEventListener('click', function(){ var r = tstate.pob; tstate.pob = null; importDone(r, true); });
+    $('pobE').addEventListener('click', function(){ var r = tstate.pob; tstate.pob = null; importDone(r, false); });
+    $('pobX').addEventListener('click', function(){ tstate.pob = null; tstate.msg = null; drawTgt(); });
+  }
   var th = $('tTh'); if (th) th.addEventListener('change', function(){ tgt.th = +th.value; saveTargets(); if (state.item) { judgeTarget(state.item, state.itemText); tstate.alertKey = state.itemText; } drawTgt(); });
   var sn = $('tSnd'); if (sn) sn.addEventListener('change', function(){ tgt.snd = sn.checked; saveTargets(); });
   var te = $('tTest'); if (te) te.addEventListener('click', function(){ var a = $('tgtSnd'); if (a) { a.currentTime = 0; a.play().catch(function(){}); } });
@@ -1575,7 +1716,7 @@ drawTgt();
 
 /* ---------- 업데이트 내역 (왼쪽 위 버전 글자를 누르면) ---------- */
 var CHANGES = [
-  ['v0.6', '2026-12-17', ['업데이트하면 새 창을 따로 열지 않고 지금 화면이 저절로 새로고침 (다음 업데이트부터 적용)']],
+  ['v0.6', '2026-12-17', ['poe.ninja 장비 가져오기: 캐릭터 페이지의 「PATH OF BUILDING 가져오기 코드」 복사 버튼만 누르면 바로 받아서 목표/착용 장비로 저장 (poe.ninja가 프로그램 직접 접속을 막아 링크 방식이 안 되던 문제)', '한글 계정·캐릭터 이름 링크를 못 읽던 문제 수정', '업데이트하면 새 창을 따로 열지 않고 지금 화면이 저절로 새로고침 (다음 업데이트부터 적용)']],
   ['v0.5', '2026-12-17', ['버전 번호를 v0.5로 정리 (예전 v8 = v0.3, v9 = v0.4)', '이름 옆에 「업데이트 내역 보기」 버튼 추가', '빌드 목표 장비: poe.ninja 캐릭터 링크를 넣으면 부위별 목표로 저장, 템을 Ctrl+C 하면 목표의 몇 %인지 알려 주고 기준 이상이면 소리 알림',
     '착용 장비 한번에 저장: 내 poe.ninja 링크로 전 부위 저장, 또는 연속 저장 모드(Ctrl+C만 차례로)',
     '자동 업데이트: 새 버전이 있으면 화면 맨 위에 알림, [업데이트]만 누르면 바꾸고 다시 켬',
@@ -1640,6 +1781,7 @@ $('updGo').addEventListener('click', function(){
 });
 
 function handleText(txt){
+  if (tryPob(txt) || tryNinjaJson(txt)) return;
   var lines = String(txt).replace(/[﻿​-‍⁠]/g, '').replace(/ /g, ' ').split(/\r\n?|\n/).map(function(s){ return s.trim(); }).filter(Boolean);
   var it = null;
   try { it = C.parseItem(txt); } catch (e) { it = null; }

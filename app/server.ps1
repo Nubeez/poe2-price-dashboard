@@ -322,6 +322,9 @@ function Upd-Restart {
 
 # 빌드 목표 장비: poe.ninja 캐릭터 장비. 캐릭터 페이지에서 데이터 버전을 읽은 뒤 장비 JSON을 그대로 넘김(화면에서 필요한 것만 씀)
 $ninjaChar = @{}
+# poe.ninja가 프로그램 직접 접속을 403으로 막을 때(브라우저만 허용): 우회하지 않고, 사용자가 브라우저로 열어 복사해 오게 그 주소를 돌려줌
+function Is-403($e) { $we = $e; while ($we -and -not ($we -is [System.Net.WebException])) { $we = $we.InnerException }; return [bool]($we -and $we.Response -and [int]$we.Response.StatusCode -eq 403) }
+function Blocked-Json([string]$open) { return (@{ ok = $false; error = 'blocked'; open = $open } | ConvertTo-Json -Compress) }
 function Ninja-Character([string]$kind, [string]$lg, [string]$ac, [string]$nm) {
   $key = "$kind|$lg|$ac|$nm"
   $hit = $ninjaChar[$key]
@@ -337,7 +340,7 @@ function Ninja-Character([string]$kind, [string]$lg, [string]$ac, [string]$nm) {
       $pre = 'https://poe.ninja/api/protected/characters/poe2/profile/characters/' + (& $esc $ac) + '/' + $lg + '/' + (& $esc $nm) + '/model/'
       $bytes = $null
       foreach ($mdl in @('1', '0')) {
-        $b = $wc.DownloadData($pre + $mdl)
+        try { $b = $wc.DownloadData($pre + $mdl) } catch { if (Is-403 $_.Exception) { return ,$utf8.GetBytes((Blocked-Json ($pre + '1'))) }; throw }
         if ($utf8.GetString($b, 0, [Math]::Min(60, $b.Length)) -match '"type"\s*:\s*"found"') { $bytes = $b; break }
       }
       if (-not $bytes) { return ,$utf8.GetBytes((Err-Json 'notfetched')) }
@@ -350,6 +353,7 @@ function Ninja-Character([string]$kind, [string]$lg, [string]$ac, [string]$nm) {
     catch {
       $we = $_.Exception; while ($we -and -not ($we -is [System.Net.WebException])) { $we = $we.InnerException }
       if ($we -and $we.Response -and [int]$we.Response.StatusCode -eq 404) { return ,$utf8.GetBytes((Err-Json 'notfound')) }
+      if (Is-403 $_.Exception) { return ,$utf8.GetBytes((Blocked-Json '')) }
       throw
     }
     $mv = [regex]::Match($page, 'version(?:&quot;|")\s*:\s*\[0,\s*(?:&quot;|")([0-9a-f]{16,128})(?:&quot;|")')
@@ -359,7 +363,7 @@ function Ninja-Character([string]$kind, [string]$lg, [string]$ac, [string]$nm) {
     $wc.Headers.Add('User-Agent', 'poe2-price-dashboard/1.0 (personal local tool)')
     $wc.Headers.Add('Accept', 'application/json')
     $api = 'https://poe.ninja/api/protected/characters/poe2/builds/' + $mv.Groups[1].Value + '/character?account=' + (& $esc $ac) + '&name=' + (& $esc $nm) + '&overview=' + $ms.Groups[1].Value + '&timeMachine='
-    $bytes = $wc.DownloadData($api)
+    try { $bytes = $wc.DownloadData($api) } catch { if (Is-403 $_.Exception) { return ,$utf8.GetBytes((Blocked-Json $api)) }; throw }
     $ninjaChar[$key] = @{ t = Get-Date; b = $bytes }
     Write-Host ("  [{0:HH:mm:ss}] 빌드 장비 받음 {1}" -f (Get-Date), $nm)
     return ,$bytes
@@ -683,6 +687,7 @@ function Norm-Clip([string]$t) {
 # 아이템 글자 판별(느슨하게): 구분선(----- 5개 이상) + 3줄 이상, 또는 희귀도/아이템 종류 줄 + 2줄 이상
 function Clip-Kind([string]$t) {
   if ($t.Length -lt 10) { return 'other' }
+  if ($t.Length -le 500000 -and $t -cmatch '^eN[A-Za-z0-9_\-]{200,}$') { return 'pob' }   # poe.ninja의 Path of Building 가져오기 코드
   if ($t.Length -gt 20000) { return 'other' }
   $lines = @($t -split "`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ })
   $sep = $t -match '(?m)^\s*-{5,}\s*$'
@@ -725,6 +730,9 @@ try {
             $clipSeq++; $clipText = $c; $clipAt = Get-Date; $lastActive = Get-Date
             $first = ($c -split "`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ -and $_ -notmatch '^((아이템\s*)?(종류|희귀도)|Item Class|Rarity)\s*[:：]' } | Select-Object -First 1)
             Write-Host ("  [{0}] 아이템 복사 감지: {1}{2}" -f $ts, $first, $(if ($pageSeen) { '' } else { '  (대시보드 화면이 아직 연결 안 됨)' })) -ForegroundColor Cyan
+          } elseif ($kind -eq 'pob') {
+            $clipSeq++; $clipText = $c; $clipAt = Get-Date; $lastActive = Get-Date
+            Write-Host ("  [{0}] Path of Building 코드 복사 감지 ({1}글자)" -f $ts, $c.Length) -ForegroundColor Cyan
           } elseif ($kind -eq 'near') {
             $n = @($c -split "`n" | Where-Object { $_.Trim() }).Count
             $f1 = Mask ((($c -split "`n")[0]).Trim()); if ($f1.Length -gt 40) { $f1 = $f1.Substring(0, 40) + '…' }
