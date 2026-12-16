@@ -1,19 +1,19 @@
 {
- "version": "v13",
+ "version": "v14",
  "date": "2026-12-17",
- "notes": "- 알림 소리 볼륨 조절 (처음 40%)\n- 목표·저장 장비 이름 한글로\n- poe.ninja 장비: Path of Building 코드 복사 버튼만 누르면 가져옴\n- 한글 이름 링크 오류 수정",
+ "notes": "- 버전 글자 눌러도 업데이트 내역이 안 열리게 (옆 [업데이트 내역 보기] 버튼만)",
  "files": [
   {
    "name": "poe2-price.html",
    "path": "app/poe2-price.html",
-   "sha256": "312a93411411cc6377044c03ce1acd101421a49a4e8a85aca721bba32a4940fb",
-   "size": 482959
+   "sha256": "ecb328f4219d5ff52f1d9d670534907fdcbce2eda377fd99eac038d9defa1c66",
+   "size": 482799
   },
   {
    "name": "server.ps1",
    "path": "app/server.ps1",
-   "sha256": "70f2f19e4877ba02b35a4fb386531f68c30533f03f2953866d3ba990161ebe47",
-   "size": 55366
+   "sha256": "ec7303b284731dd28010f43c290bc1ada43abc5c0d6879546ab2062693d79e2e",
+   "size": 55367
   },
   {
    "name": "stop.ps1",
@@ -24,8 +24,8 @@
   {
    "name": "사용법.txt",
    "path": "app/usage.txt",
-   "sha256": "20497ea7abcf119903b98481e5164cb303a5942ab22dff0a3e4671a97dcefbc3",
-   "size": 15163
+   "sha256": "e3d2b3bd2b95e7a544d0c52f224b583a853512a3e12199986e479e1271b16e7c",
+   "size": 15313
   },
   {
    "name": "app.ico",
@@ -34,5 +34,5 @@
    "size": 19272
   }
  ],
- "label": "v0.7"
+ "label": "v0.71"
 }

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>POE2 시세 판독기 v0.7</title>
+<title>POE2 시세 판독기 v0.71</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://cdn.jsdelivr.net; font-src https://cdn.jsdelivr.net; img-src https: data:; media-src data:; connect-src 'self' https://poe.ninja; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css" integrity="sha384-uR1wgObmx89ZQ4VVXHdzjbDJZ1PvBK01K+E3GebmaBKdZ87qRJvBWPoPbzWeEd5T" crossorigin="anonymous">
@@ -252,8 +252,6 @@ a.btn{text-decoration:none;color:inherit}
 .gearlist li .n{color:var(--text)}
 .gearlist li .btn{margin-left:auto}
 /* 업데이트 내역 (v10) */
-button.ver{border:1px solid var(--line-2);background:transparent;color:inherit;font:inherit;cursor:pointer;border-radius:6px;padding:1px 6px}
-@media (hover:hover) and (pointer:fine){button.ver:hover{border-color:var(--accent)}}
 .brand .chgbtn{margin-left:8px;border:1px solid var(--accent);background:transparent;color:var(--accent);font:inherit;font-size:13px;font-weight:600;cursor:pointer;border-radius:6px;padding:3px 10px}
 @media (hover:hover) and (pointer:fine){.brand .chgbtn:hover{background:var(--accent);color:#fff}}
 .chg{border:1px solid var(--line-2);border-radius:12px;background:var(--panel);color:var(--text);padding:20px 22px;max-width:560px;width:calc(100% - 32px)}
@@ -318,7 +316,7 @@ body.tgt-flash .tgt{animation:tflash 1.2s ease-out 2}
 </head>
 <body>
 <header class="bar">
-  <div class="brand"><svg class="i" viewBox="0 0 24 24" style="color:var(--accent)"><path d="M12 2 4 7v10l8 5 8-5V7z"/><path d="m12 7 4 2.5v5L12 17l-4-2.5v-5z"/></svg>POE2 시세 판독기<button class="ver" id="verBtn" type="button" title="업데이트 내역 보기">v0.7</button><button class="chgbtn" id="chgBtn" type="button">업데이트 내역 보기</button></div>
+  <div class="brand"><svg class="i" viewBox="0 0 24 24" style="color:var(--accent)"><path d="M12 2 4 7v10l8 5 8-5V7z"/><path d="m12 7 4 2.5v5L12 17l-4-2.5v-5z"/></svg>POE2 시세 판독기<span class="ver" id="verLbl">v0.71</span><button class="chgbtn" id="chgBtn" type="button">업데이트 내역 보기</button></div>
   <label class="field">리그 <select id="league" aria-label="리그 선택"><option>불러오는 중…</option></select></label>
   <span class="clipchip" id="clipchip" title="게임에서 Ctrl+C로 복사한 아이템을 자동으로 받아요">Ctrl+C 자동 받기</span>
   <button class="btn conn" id="connBtn" type="button"><span class="dot" id="connDot"></span><span id="connLabel">카카오 로그인 연결</span></button>
@@ -1734,8 +1732,9 @@ function drawTgt(){
 $('bulkBtn').addEventListener('click', bulkToggle);
 drawTgt();
 
-/* ---------- 업데이트 내역 (왼쪽 위 버전 글자를 누르면) ---------- */
+/* ---------- 업데이트 내역 ([업데이트 내역 보기] 버튼) ---------- */
 var CHANGES = [
+  ['v0.71', '2026-12-17', ['왼쪽 위 버전 글자는 이제 표시만 하고, 업데이트 내역은 옆의 「업데이트 내역 보기」 버튼으로만 열림']],
   ['v0.7', '2026-12-17', ['알림 소리 볼륨 조절 막대 추가 (처음 40%, 놓으면 그 크기로 한 번 들려줌)', '목표·저장 장비 이름을 한글로 (고유는 고유 이름, 희귀·마법은 한글 베이스 이름)', 'Path of Building 코드로 착용 장비 저장 시 무기는 뺌 (기본 피해 정보가 없어 비교가 틀어져서, 무기는 Ctrl+C로 저장)']],
   ['v0.6', '2026-12-17', ['poe.ninja 장비 가져오기: 캐릭터 페이지의 「PATH OF BUILDING 가져오기 코드」 복사 버튼만 누르면 바로 받아서 목표/착용 장비로 저장 (poe.ninja가 프로그램 직접 접속을 막아 링크 방식이 안 되던 문제)', '한글 계정·캐릭터 이름 링크를 못 읽던 문제 수정', '업데이트하면 새 창을 따로 열지 않고 지금 화면이 저절로 새로고침 (다음 업데이트부터 적용)']],
   ['v0.5', '2026-12-17', ['버전 번호를 v0.5로 정리 (예전 v8 = v0.3, v9 = v0.4)', '이름 옆에 「업데이트 내역 보기」 버튼 추가', '빌드 목표 장비: poe.ninja 캐릭터 링크를 넣으면 부위별 목표로 저장, 템을 Ctrl+C 하면 목표의 몇 %인지 알려 주고 기준 이상이면 소리 알림',
@@ -1753,7 +1752,6 @@ function drawChanges(){
   }).join('');
 }
 function openChanges(){ drawChanges(); var d = $('chgDlg'); if (d.showModal) d.showModal(); }
-$('verBtn').addEventListener('click', openChanges);
 $('chgBtn').addEventListener('click', openChanges);
 $('chgClose').addEventListener('click', function(){ $('chgDlg').close(); });
 
@@ -1892,7 +1890,7 @@ function render(m, silent){
   });
   bindFix();
   if (liveKey) startLive(it, m.base, liveKey, silent); else { live.key = null; live.item = null; clearTimeout(live.timer); live.token++; }
-  document.title = it.ko + (main ? ' · ' + fmt(main.value) + ' ' + cur : '') + ' | POE2 시세 v0.7';
+  document.title = it.ko + (main ? ' · ' + fmt(main.value) + ' ' + cur : '') + ' | POE2 시세 v0.71';
   if (!silent && main) addHistory(it, m.base || main.baseType, main);
 }
 
@@ -2136,7 +2134,7 @@ $('quitBtn').addEventListener('click', function(){
     tokenLost = true; clearInterval(clip.timer); lwStop();
     document.body.innerHTML = '<section class="gate"><div class="gate-card" style="text-align:center"><h1>프로그램을 껐어요</h1>' +
       '<p class="lead" style="margin:0">다시 켜려면 바탕화면이나 시작 메뉴의 <b>POE2 시세 대시보드</b>를 실행하세요. 이 탭은 닫아도 돼요.</p></div></section>';
-    document.title = 'POE2 시세 판독기 v0.7 (꺼짐)';
+    document.title = 'POE2 시세 판독기 v0.71 (꺼짐)';
   });
 });
 var TEST_Q = JSON.stringify({ query: { status: { option: 'online' }, type: '신성한 오브' }, sort: { price: 'asc' } });
