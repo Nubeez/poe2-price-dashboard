@@ -1,19 +1,19 @@
 {
- "version": "v11",
+ "version": "v12",
  "date": "2026-12-17",
- "notes": "- 버전 번호를 v0.5로 정리\n- 「업데이트 내역 보기」 버튼 추가",
+ "notes": "- poe.ninja 장비 가져오기: 캐릭터 페이지의 Path of Building 코드 복사 버튼만 누르면 바로 받음\n- 한글 이름 링크 오류 수정\n- 업데이트 후 보던 화면이 저절로 새로고침 (다음 업데이트부터)",
  "files": [
   {
    "name": "poe2-price.html",
    "path": "app/poe2-price.html",
-   "sha256": "9c5e80ba3cab73322d8363fdbf12e429ab5372b483eb0438e7e121ae4187c946",
-   "size": 467980
+   "sha256": "74f4905e7026ea6e6a34bb443a6b76b07ae646d2ae06a09edd8794261f5ab4ae",
+   "size": 480168
   },
   {
    "name": "server.ps1",
    "path": "app/server.ps1",
-   "sha256": "5959284bbba15aa4d670bad8b4a5aa5fc1f7faab9c889d8120b80b5eb663a0b7",
-   "size": 53480
+   "sha256": "494418b9cb54749bec511195f84f32fa7e9c3604dd54d0c491d22f028f167205",
+   "size": 55366
   },
   {
    "name": "stop.ps1",
@@ -24,8 +24,8 @@
   {
    "name": "사용법.txt",
    "path": "app/usage.txt",
-   "sha256": "a9dd9ff5a82f8f5881cbb179e2462f880c4a7515f757d59e7594fcb6d4c84d90",
-   "size": 13977
+   "sha256": "6fc16a9f01e992b1004081f06485730264528a11c572a5efd23d575a335562e0",
+   "size": 14654
   },
   {
    "name": "app.ico",
@@ -34,5 +34,5 @@
    "size": 19272
   }
  ],
- "label": "v0.5"
+ "label": "v0.6"
 }
