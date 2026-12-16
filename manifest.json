@@ -1,18 +1,18 @@
 {
- "version": "v10",
- "date": "2026-12-16",
- "notes": "- 빌드 목표 장비 알림\n- 착용 장비 한번에 저장\n- 자동 업데이트·업데이트 내역",
+ "version": "v11",
+ "date": "2026-12-17",
+ "notes": "- 자동 업데이트 시험 버전",
  "files": [
   {
    "name": "poe2-price.html",
    "path": "app/poe2-price.html",
-   "sha256": "1b31a2e46ef9bc119e2eaf8ffe7183e7dab1a5835949f5b381bacaf5328a823d",
-   "size": 467383
+   "sha256": "79378d18b90a6565ffd21f789650a32dd031853eefe8db58776bdf70777539d3",
+   "size": 467517
   },
   {
    "name": "server.ps1",
    "path": "app/server.ps1",
-   "sha256": "2c8ea3030e96f66fcc8fbd0f6e52e9e6dee6016dc96e19f462808a4ebd427074",
+   "sha256": "8cc2b4c598570b0fee793cb0fdb15ffde6826178d87f0e70a35e9b81ec32d385",
    "size": 53042
   },
   {

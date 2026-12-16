@@ -5,7 +5,7 @@
 # -Hidden: 바탕화면 바로가기로 켤 때(검은 창 없이). 오류는 알림 창으로, 기록은 %LOCALAPPDATA%\POE2시세대시보드\logs 에 남깁니다.
 param([switch]$Hidden)
 $ErrorActionPreference = 'Stop'
-$appVer = 'v10'
+$appVer = 'v11'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 function Fail([string]$msg) {
