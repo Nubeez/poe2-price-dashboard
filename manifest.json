@@ -1,19 +1,19 @@
 {
- "version": "v20",
+ "version": "v21",
  "date": "2026-12-17",
- "notes": "- PoB 코드 받으면 「인식했어요」 팝업에서 바로 저장\n- 영어 아이템 글자도 한글로 바꿔 시세 찾기",
+ "notes": "- 희귀·마법 템: 옵션이 비슷한 매물을 카카오 거래소에서 찾아 최저가 표시\n- PoB 코드 받으면 「인식했어요」 팝업",
  "files": [
   {
    "name": "poe2-price.html",
    "path": "app/poe2-price.html",
-   "sha256": "6ce92e1062918e9d9f70473af6d2f54c00d8a6feda6fd75a88cbd3ac20f37962",
-   "size": 488014
+   "sha256": "acb2236490fb03a1267f51a9d21d160fdf29f49c907285a2f4d8368844af8bac",
+   "size": 498708
   },
   {
    "name": "server.ps1",
    "path": "app/server.ps1",
-   "sha256": "4dffaef618152b799da6594c86bb850741c912c92da4801faabcdf7ada66b4e6",
-   "size": 55375
+   "sha256": "d192590ce146d3e4309113ad0082466399cb8cd411172234675b94e91b8bd592",
+   "size": 59156
   },
   {
    "name": "stop.ps1",
@@ -24,8 +24,8 @@
   {
    "name": "사용법.txt",
    "path": "app/usage.txt",
-   "sha256": "cbf5caab1541c3420d951a0cace4c5940ae31843e5058021392ec9331a082079",
-   "size": 16330
+   "sha256": "c4dfca7723f13ca52d0912ae8a4c274b5e89dee58c7d1edea08b8039a3c21087",
+   "size": 16704
   },
   {
    "name": "app.ico",
@@ -34,5 +34,5 @@
    "size": 19272
   }
  ],
- "label": "v0.77"
+ "label": "v0.78"
 }

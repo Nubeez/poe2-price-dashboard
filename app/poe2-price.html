@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>POE2 시세 판독기 v0.77</title>
+<title>POE2 시세 판독기 v0.78</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://cdn.jsdelivr.net; font-src https://cdn.jsdelivr.net; img-src https: data:; media-src data:; connect-src 'self' https://poe.ninja; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css" integrity="sha384-uR1wgObmx89ZQ4VVXHdzjbDJZ1PvBK01K+E3GebmaBKdZ87qRJvBWPoPbzWeEd5T" crossorigin="anonymous">
@@ -315,7 +315,7 @@ body.tgt-flash .tgt{animation:tflash 1.2s ease-out 2}
 </head>
 <body>
 <header class="bar">
-  <div class="brand"><svg class="i" viewBox="0 0 24 24" style="color:var(--accent)"><path d="M12 2 4 7v10l8 5 8-5V7z"/><path d="m12 7 4 2.5v5L12 17l-4-2.5v-5z"/></svg>POE2 시세 판독기<span class="ver" id="verLbl">v0.77</span><button class="chgbtn" id="chgBtn" type="button">업데이트 내역 보기</button></div>
+  <div class="brand"><svg class="i" viewBox="0 0 24 24" style="color:var(--accent)"><path d="M12 2 4 7v10l8 5 8-5V7z"/><path d="m12 7 4 2.5v5L12 17l-4-2.5v-5z"/></svg>POE2 시세 판독기<span class="ver" id="verLbl">v0.78</span><button class="chgbtn" id="chgBtn" type="button">업데이트 내역 보기</button></div>
   <label class="field">리그 <select id="league" aria-label="리그 선택"><option>불러오는 중…</option></select></label>
   <span class="clipchip" id="clipchip" title="게임에서 Ctrl+C로 복사한 아이템을 자동으로 받아요">Ctrl+C 자동 받기</span>
   <button class="btn conn" id="connBtn" type="button"><span class="dot" id="connDot"></span><span id="connLabel">카카오 로그인 연결</span></button>
@@ -1176,7 +1176,94 @@ body.tgt-flash .tgt{animation:tflash 1.2s ease-out 2}
     return { pct: tot ? Math.round(got / tot * 100) : null, rows: rows, weapon: A.weapon };
   }
 
-  var api = { isWeaponGroup: function (g) { return WEAPON_G.test(g || ''); }, pobGear: pobGear, pobItem: pobItem, pobClass: pobClass, stripTags: stripTags, gearGroup: gearGroup, GROUP_KO: GROUP_KO, ninjaToText: ninjaToText, ninjaGear: ninjaGear, targetScore: targetScore, isGear: isGear, slotOf: slotOf, itemStats: itemStats, compareItems: compareItems, sameItem: sameItem, currencyKo: currencyKo, slug: slug, parseItem: parseItem, norm: norm, lev: lev, subDist: subDist, ratio: ratio, buildIndex: buildIndex, matchLines: matchLines,
+  /* ---------- 희귀 템 옵션 → 거래소 옵션(stat id) ----------
+     거래소 data/stats 글자틀("생명력 최대치 #", "# to maximum Life")과 템 옵션 줄을 숫자를 #로 바꿔 맞춤.
+     같은 글자틀에 (특정)/(Local) 붙은 것이 있으면: 무기는 특정, 방어구는 방어 수치 옵션만 특정, 그 밖은 일반 */
+  var NUM_RE = /[+\-]?\d+(?:\.\d+)?/g;
+  var LOCAL_RE = /\s*\((특정|Local)\)\s*$/i;
+  function statKey(t) { return String(t).replace(NUM_RE, '#').replace(/#\s*%/g, '#%').replace(/\s+/g, ' ').trim().toLowerCase(); }
+  function statIndex(rows) {
+    var idx = {};
+    (rows || []).forEach(function (r) {
+      if (!r || typeof r[0] !== 'string' || typeof r[1] !== 'string') return;
+      var t = r[1], local = LOCAL_RE.test(t), base = t.replace(LOCAL_RE, '');
+      var k = statKey(base);
+      (idx[k] = idx[k] || []).push({ id: r[0], local: local, groups: String(r[2] || ''), tpl: base });
+    });
+    return idx;
+  }
+  var WLOCAL = { stat_587431675: 'stat_2375316951', stat_2557965901: 'stat_55876295', stat_707457662: 'stat_669069897' };
+  var SWAP = [[/ 감소$/, ' 증가'], [/ 증가$/, ' 감소'], [/\breduced\b/i, 'increased'], [/\bincreased\b/i, 'reduced'], [/\bless\b/i, 'more'], [/\bmore\b/i, 'less']];
+  function tplValues(tpl, line) {
+    // 글자틀의 # 자리 숫자만 뽑음 (글자틀 안 고정 숫자 "1초마다"는 건너뜀)
+    var parts = tpl.split('#'), re = '^' + parts.map(function (x) { return x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\d+(?:\\\.\d+)?/g, '[+\\-]?\\d+(?:\\.\\d+)?').replace(/\s+/g, '\\s*'); }).join('\\s*([+\\-]?\\d+(?:\\.\\d+)?)\\s*') + '$';
+    var m = new RegExp(re, 'i').exec(line.trim());
+    return m ? m.slice(1).map(Number) : null;
+  }
+  function modStat(text, sidx, wantLocal) {
+    var line = String(text || '').replace(RANGE_RE, '').replace(/\s*\(augmented\)/gi, '').replace(/\s+/g, ' ').trim();
+    if (!line || !/\d/.test(line)) return null;
+    var tries = [{ l: line, neg: false }];
+    SWAP.forEach(function (sw) { if (sw[0].test(line)) tries.push({ l: line.replace(sw[0], sw[1]), neg: true }); });
+    for (var i = 0; i < tries.length; i++) {
+      var c = sidx[statKey(tries[i].l)];
+      if (!c || !c.length) continue;
+      var pick = null;
+      c.forEach(function (x) { if (!pick || (x.local === wantLocal && pick.local !== wantLocal)) pick = x; });
+      // 무기 전용 옵션 중 글자가 일반 옵션과 똑같은 것 (거래소 자료 2026-12 기준, 실제 매물로 확인)
+      if (wantLocal && own(WLOCAL, pick.id)) { var w = c.filter(function (x) { return x.id === WLOCAL[pick.id]; })[0]; if (w) pick = w; }
+      var v = tplValues(pick.tpl, tries[i].l) || (tries[i].l.match(NUM_RE) || []).map(Number);
+      if (tries[i].neg) v = v.map(function (n) { return -n; });
+      return { id: pick.id, groups: pick.groups, values: v, text: line };
+    }
+    return null;
+  }
+  var DEF_RE = /방어도|회피|에너지 보호막|armour|evasion|energy shield/i;
+  var WDMG_RE = /(물리|화염|냉기|번개|카오스)\s*피해\s*[\d.]+\s*[~\-]\s*[\d.]+\s*추가|물리 피해 [\d.]+% 증가|^adds .* damage$|increased physical damage$/i;
+  // 템 → 거래소에 넣을 옵션 목록 [{id:'explicit.stat_…', min, text}] (내재·룬·인챈트는 베이스·소켓이라 뺌)
+  function rareStats(it, sidx) {
+    var weapon = WEAPON_G.test(gearGroup(slotOf(it)) || '');
+    var armour = /^(helmet|body|gloves|boots|shield|focus|quiver|buckler)$/.test(gearGroup(slotOf(it)) || '');
+    var out = [], seen = {};
+    (it.mods || []).concat.apply(it.mods || [], (it.groups || []).filter(function (g) { return g.kind !== 'implicit' && g.kind !== 'rune' && g.kind !== 'enchant'; }).map(function (g) { return g.lines; }))
+      .forEach(function (l) {
+        var tags = l.tags || [];
+        if (tags.some(function (t) { return t === 'implicit' || t === 'rune' || t === 'enchant'; })) return;
+        if (/^(bonded|결속)\s*[:：]/i.test(l.text) || /^(grants skill|스킬 부여)/i.test(l.text)) return;
+        if (weapon && WDMG_RE.test(String(l.text).replace(RANGE_RE, '').trim())) return;   // 무기 피해 옵션은 DPS 조건으로 대신
+        var wantLocal = weapon || (armour && DEF_RE.test(l.text));
+        var st = modStat(l.text, sidx, wantLocal);
+        if (!st || !st.values.length) return;
+        // 분열·제작·모독 옵션도 거래소에선 일반(explicit) 옵션으로 찾음. 같은 옵션이 둘이면 합침
+        var grp = 'explicit';
+        if (st.groups.indexOf('ex') < 0) { var g2 = /(fr|cr|de)/.exec(st.groups); if (!g2) return; grp = { fr: 'fractured', cr: 'crafted', de: 'desecrated' }[g2[1]]; }
+        var avg = st.values.reduce(function (a, b) { return a + b; }, 0) / st.values.length;
+        var key = grp + '.' + st.id;
+        if (seen[key]) { seen[key].value += avg; seen[key].text += ' + ' + st.text; return; }
+        seen[key] = { id: key, value: avg, text: st.text }; out.push(seen[key]);
+      });
+    return out;
+  }
+  // 비슷한 매물 검색 조건: 같은 베이스 + 옵션 수치 pct% 이상 (minCount 있으면 그 개수 이상만 맞아도 됨)
+  function rareQuery(it, baseKo, stats, opt) {
+    opt = opt || {};
+    var pct = opt.pct || 0.8;
+    var filters = stats.map(function (s) {
+      var v = s.value, f = { id: s.id };
+      var r = function (x) { return v === Math.round(v) ? x : Math.round(x * 100) / 100; };
+      if (v > 0) f.value = { min: r(v === Math.round(v) ? Math.max(1, Math.floor(v * pct)) : v * pct) }; else if (v < 0) f.value = { max: r(v === Math.round(v) ? Math.min(-1, Math.ceil(v * pct)) : v * pct) };
+      return f;
+    });
+    var q = { status: { option: 'online' }, type: baseKo,
+      filters: { type_filters: { filters: { rarity: { option: 'nonunique' } } }, trade_filters: { filters: { indexed: { option: opt.indexed || '3days' } } } },
+      stats: opt.noStats ? [] : [opt.minCount ? { type: 'count', value: { min: opt.minCount }, filters: filters } : { type: 'and', filters: filters }] };
+    var st = itemStats(it);
+    if (st.weapon && st.pdps > 0) q.filters.equipment_filters = { filters: { pdps: { min: Math.floor(st.pdps * pct) } } };
+    if (st.weapon && st.edps > 0) { q.filters.equipment_filters = q.filters.equipment_filters || { filters: {} }; q.filters.equipment_filters.filters.edps = { min: Math.floor(st.edps * pct) }; }
+    return { query: q, sort: { price: 'asc' } };
+  }
+
+  var api = { isWeaponGroup: function (g) { return WEAPON_G.test(g || ''); }, pobGear: pobGear, pobItem: pobItem, pobClass: pobClass, statIndex: statIndex, modStat: modStat, rareStats: rareStats, rareQuery: rareQuery, stripTags: stripTags, gearGroup: gearGroup, GROUP_KO: GROUP_KO, ninjaToText: ninjaToText, ninjaGear: ninjaGear, targetScore: targetScore, isGear: isGear, slotOf: slotOf, itemStats: itemStats, compareItems: compareItems, sameItem: sameItem, currencyKo: currencyKo, slug: slug, parseItem: parseItem, norm: norm, lev: lev, subDist: subDist, ratio: ratio, buildIndex: buildIndex, matchLines: matchLines,
     search: search, emptyMarket: emptyMarket, ingestStash: ingestStash, ingestExchange: ingestExchange, lookup: lookup };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.PoeCore = api;
@@ -1760,6 +1847,7 @@ drawTgt();
 
 /* ---------- 업데이트 내역 ([업데이트 내역 보기] 버튼) ---------- */
 var CHANGES = [
+  ['v0.78', '2026-12-17', ['희귀·마법 템: 옵션이 비슷한 매물을 카카오 거래소에서 찾아 최저가 표시 (같은 베이스 + 옵션 수치 80% 이상, 무기는 DPS 80% 이상, 없으면 조건을 줄여 다시 찾음)', '한글·영어 템 모두 지원 (거래소 옵션 목록은 하루 한 번 받아 둠)']],
   ['v0.77', '2026-12-17', ['Path of Building 코드를 받으면 「코드를 인식했어요」 팝업이 떠서 바로 목표/착용으로 저장', '이름 후보 칸에 뜨던 영어 내부 항목([DNT] 등) 숨김']],
   ['v0.76', '2026-12-17', ['poe.ninja 등에서 복사한 영어 아이템 글자도 한글 이름으로 바꿔 시세를 찾음 (고유·베이스·화폐, 마법 템은 이름 안 베이스)', '영어 아이템도 목표 대비 % 판정 (Item Class 줄이 없어도 베이스로 부위 판단)']],
   ['v0.75', '2026-12-17', ['끝에 = 가 붙은 Path of Building 코드도 인식 (예전엔 "링크가 아니에요"가 뜸)']],
@@ -1844,7 +1932,7 @@ function handleText(txt){
   if (it && it.ok && !it.cls && (it.base || it.name)) {
     var cats = baseCats(), bn = it.base || it.name, b = Object.prototype.hasOwnProperty.call(cats, bn) ? bn : '';
     if (!b) Object.keys(cats).forEach(function(k){ if (k.length > b.length && bn.indexOf(k) >= 0) b = k; });
-    if (b) it.cls = C.pobClass(b, cats);
+    if (b) { it.cls = C.pobClass(b, cats); var gk = C.GROUP_KO[C.gearGroup(it.cls)]; if (gk) it.cls = gk; }   // 화면엔 한글 부위 이름
   }
   state.item = it; state.itemText = String(txt).slice(0, 20000);
   runMatch(lines, 'text');
@@ -1914,6 +2002,8 @@ function render(m, silent){
       L.rows.map(function(r){ return '<tr><td>' + esc(r.name) + (r.corrupted ? '<span class="tag">타락</span>' : '') + '</td><td class="r num">' + fmt(r.value) + '</td><td class="r num">' + (r.listings == null ? '–' : r.listings) + '</td></tr>'; }).join('') + '</tbody></table></div>';
   } else if (it.kind === 'unique' && L && L.rows.length) {
     body = note('warn', '이 베이스(' + esc(IDX.koByEn[m.base] || m.base) + ')의 시세는 없지만 다른 베이스 시세가 있어요. 아래 표를 확인해 주세요.');
+  } else if (rareItem(it) && liveEligible(it)) {
+    body = '';   // 희귀·마법 템은 아래 '옵션이 비슷한 매물'이 시세 역할
   } else {
     body = '<div class="price"><span class="v" style="font-size:28px;color:var(--muted)">시세 정보 없음</span></div>' +
       note('', it.kind === 'unique' ? 'poe.ninja에 이 고유 아이템 거래 기록이 아직 없어요. 매물이 거의 없는 아이템일 수 있어요.' : '화폐·룬·에센스 같은 거래소 품목과 고유 아이템만 시세가 있어요. 레어·마법 아이템과 일반 베이스는 옵션에 따라 값이 달라서 시세가 없어요.');
@@ -1925,6 +2015,7 @@ function render(m, silent){
   var kk = kakaoUrl(it, m.base);
   var actions = kk ? '<div class="actions"><a class="btn primary" href="' + esc(kk) + '" target="poe2trade" rel="noopener" title="로그인된 내 브라우저에서 가격 낮은 순으로 열려요. 같은 탭을 계속 다시 써요."><svg class="i" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>카카오 거래소 실시간 매물 (최저가 순)</a></div>' : '';
   var liveKey = liveEligible(it) ? liveQueryKey(it, m.base) : null;
+  if (rareItem(it) && !tstats.ko && !tstats.failed && viaLocal) loadStats().then(function(ok){ if (ok && state.last === m) render(m, true); });   // 옵션 목록을 처음 받으면 다시 그림
   var liveSlot = liveKey ? '<div id="liveSlot"></div>' : '';
   box.innerHTML = '<div' + (silent ? '' : ' class="enter"') + '>' + head + liveSlot + body + actions + variants + fixHtml(m.manual ? null : m.suggestions.filter(function(o){ return o !== it; })) + '</div>';
   box.querySelectorAll('tr.click').forEach(function(tr){
@@ -1932,7 +2023,7 @@ function render(m, silent){
   });
   bindFix();
   if (liveKey) startLive(it, m.base, liveKey, silent); else { live.key = null; live.item = null; clearTimeout(live.timer); live.token++; }
-  document.title = it.ko + (main ? ' · ' + fmt(main.value) + ' ' + cur : '') + ' | POE2 시세 v0.77';
+  document.title = it.ko + (main ? ' · ' + fmt(main.value) + ' ' + cur : '') + ' | POE2 시세 v0.78';
   if (!silent && main) addHistory(it, m.base || main.baseType, main);
 }
 
@@ -1940,7 +2031,36 @@ function render(m, silent){
 var live = { key: null, data: null, err: null, loading: false, token: 0, timer: null, item: null, base: null };
 var kakao = { set: false, checked: false, info: null };
 
-function tradeQuery(it, base){
+/* 희귀·마법 템: 옵션이 비슷한 매물 (거래소 옵션 글자틀은 실행기가 하루 한 번 받아 둠) */
+var tstats = { ko: null, en: null, req: null, failed: false };
+function loadStats(){
+  if (tstats.ko || tstats.failed) return Promise.resolve(!!tstats.ko);
+  if (tstats.req) return tstats.req;
+  tstats.req = tradeApi('GET', 'stats').then(function(j){
+    if (j && j.ok && Array.isArray(j.ko) && j.ko.length) { tstats.ko = C.statIndex(j.ko); tstats.en = Array.isArray(j.en) && j.en.length ? C.statIndex(j.en) : null; return true; }
+    tstats.failed = true; return false;
+  }, function(){ tstats.failed = true; return false; }).then(function(ok){ tstats.req = null; return ok; });
+  return tstats.req;
+}
+function rareItem(it){ var p = state.item; return it && it.kind === 'item' && p && C.isGear(p) && (p.rarity === 'rare' || p.rarity === 'magic') ? p : null; }
+function rareStatList(p){
+  var en = /^(Rarity|Item Class)\s*:/im.test(state.itemText || '');
+  var idx = en ? tstats.en : tstats.ko;
+  return idx ? C.rareStats(p, idx) : [];
+}
+// 완화 단계: 0 = 옵션 모두, 1 = 하나 빼고, 2 = 무기는 DPS만 / 그 밖은 둘 빼고
+function rareRelax(p, sl, lv){
+  if (!lv) return null;
+  if (lv === 1) return sl.length >= 3 ? { minCount: sl.length - 1 } : null;
+  if (C.itemStats(p).pdps > 0 || C.itemStats(p).edps > 0) return { noStats: true };
+  return { minCount: Math.max(1, sl.length - 2) };
+}
+function tradeQuery(it, base, relax){
+  var p = rareItem(it);
+  if (p && tstats.ko) {
+    var sl = rareStatList(p);
+    if (sl.length) return JSON.stringify(C.rareQuery(p, it.ko, sl, rareRelax(p, sl, relax)));
+  }
   var q = { status: { option: 'online' }, filters: { trade_filters: { filters: { indexed: { option: '1hour' } } } } };   // 거래소 '등록 완료: 1시간 전까지' — 오래 방치된 미끼 매물 제외
   if (it.kind === 'unique') { q.name = it.ko; if (base) q.type = IDX.koByEn[base] || base; }
   else q.type = it.ko;
@@ -1950,6 +2070,7 @@ function liveQueryKey(it, base){ return (state.league || '') + '|' + tradeQuery(
 function liveEligible(it){
   if (!viaLocal) return false;
   if (it.kind === 'unique') return true;
+  if (rareItem(it) && tstats.ko) return rareStatList(rareItem(it)).length > 0;   // 희귀·마법 템은 옵션 조건으로
   return !state.market.at || !!state.market.items[it.en];   // 레어 베이스 등은 검색해도 의미 없음
 }
 function tradeApi(method, path, body){
@@ -1963,7 +2084,7 @@ function tradeApi(method, path, body){
 function startLive(it, base, key, silent){
   var slot = $('liveSlot');
   if (silent && live.key === key) { slot.innerHTML = liveHtml(); bindLive(); return; }
-  live.key = key; live.item = it; live.base = base; live.data = null; live.err = null;
+  live.key = key; live.item = it; live.base = base; live.data = null; live.err = null; live.relaxed = false;
   if (!kakao.set) { live.err = { error: kakao.expired ? 'auth' : 'nosession' }; slot.innerHTML = liveHtml(); bindLive(); return; }
   live.loading = true; slot.innerHTML = liveHtml(); bindLive();
   clearTimeout(live.timer);
@@ -1971,8 +2092,10 @@ function startLive(it, base, key, silent){
   live.timer = setTimeout(function(){ runLive(my, key, it, base); }, 450);   // 연속 Ctrl+C는 마지막 것만
 }
 function runLive(my, key, it, base){
-  tradeApi('POST', 'search', { league: state.league, q: tradeQuery(it, base) }).then(function(j){
+  tradeApi('POST', 'search', { league: state.league, q: tradeQuery(it, base, live.relaxed) }).then(function(j){
     if (my !== live.token) return;
+    // 희귀 템: 옵션 모두 맞는 매물이 없으면 하나 빼고(개수 조건) 한 번 더
+    if (j && j.ok && !j.total && rareItem(it) && (live.relaxed || 0) < 2) { live.relaxed = (live.relaxed || 0) + 1; runLive(my, key, it, base); return; }
     live.loading = false;
     if (j && j.ok) { live.data = j; live.err = null; }
     else { live.err = j || { error: 'network' };
@@ -1993,7 +2116,8 @@ function agoIso(iso){
   if (s < 86400) return Math.floor(s / 3600) + '시간 전'; return Math.floor(s / 86400) + '일 전';
 }
 function liveHtml(){
-  var top = '<div class="live-top"><h4>지금 올라온 매물 <span class="mut">(1시간 이내)</span></h4>';
+  var rp = rareItem(live.item), rs = rp && tstats.ko ? rareStatList(rp) : [];
+  var top = '<div class="live-top"><h4>' + (rs.length ? '옵션이 비슷한 매물 <span class="mut">(3일 이내)</span>' : '지금 올라온 매물 <span class="mut">(1시간 이내)</span>') + '</h4>';
   var link = live.item ? '<a class="btn sm" href="' + esc(live.data && live.data.id ? 'https://poe.kakaogames.com/trade2/search/poe2/' + encodeURIComponent(state.league) + '/' + encodeURIComponent(live.data.id) : kakaoUrl(live.item, live.base)) + '" target="poe2trade" rel="noopener">거래소에서 전체 보기</a>' : '';
   if (live.loading) {
     return '<div class="live" aria-busy="true">' + top + '<span class="when">카카오 거래소에서 받는 중</span></div><div class="skel" style="width:40%;height:28px;margin-top:12px"></div><div class="skel"></div><div class="skel" style="width:85%"></div></div>';
@@ -2013,13 +2137,17 @@ function liveHtml(){
   var rows = [].concat(d.listings || []);
   var when = d.at ? new Date(d.at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + '에 받음' : '';
   top += '<span class="when">' + esc(when) + '</span><span class="grow"><button class="btn sm" type="button" data-act="retry">새로 받기</button>' + link + '</span></div>';
-  if (!rows.length) return '<div class="live">' + top + '<p class="msg">최근 1시간 안에 올라온 온라인 매물이 없어요.</p></div>';
+  var rx = rs.length ? rareRelax(rp, rs, live.relaxed) : null, pd = rp ? C.itemStats(rp) : {};
+  var cond = rs.length ? '<p class="msg mut rcond">검색 조건: 같은 베이스' + (pd.pdps > 0 ? ' · 물리 DPS ' + Math.floor(pd.pdps * 0.8) + ' 이상' : '') + (pd.edps > 0 ? ' · 원소 DPS ' + Math.floor(pd.edps * 0.8) + ' 이상' : '') +
+    (rx && rx.noStats ? ' (옵션 조건은 뺌)' : ' · 아래 옵션 ' + (rx && rx.minCount ? '<b>' + rx.minCount + '개 이상</b>' : '<b>모두</b>') + ' 내 템 수치의 80% 이상') + ':<br>' + rs.map(function(x){ return esc(x.text); }).join(' · ') +
+    (live.relaxed ? '<br>옵션이 모두 맞는 매물이 없어서 조건을 줄여 찾았어요.' : '') + '</p>' : '';
+  if (!rows.length) return '<div class="live">' + top + '<p class="msg">' + (rs.length ? '조건을 줄여도 비슷한 온라인 매물이 3일 안에 없어요. 이런 옵션 조합은 매물이 드물어서 값이 높을 수 있어요.' : '최근 1시간 안에 올라온 온라인 매물이 없어요.') + '</p>' + cond + '</div>';
   var b = rows[0];
-  var best = '<div class="live-best"><span class="v num">' + fmt(b.amount) + '</span><span class="u">' + esc(curKo(b.currency)) + '</span><span class="n">최저가 · 1시간 내 온라인 매물 ' + (d.total == null ? rows.length : d.total) + '개</span></div>';
+  var best = '<div class="live-best"><span class="v num">' + fmt(b.amount) + '</span><span class="u">' + esc(curKo(b.currency)) + '</span><span class="n">최저가 · ' + (rs.length ? '옵션 비슷한 3일 내' : '1시간 내') + ' 온라인 매물 ' + (d.total == null ? rows.length : d.total) + '개</span></div>';
   var table = '<table><thead><tr><th class="r">가격</th><th>판매자</th><th>올린 지</th></tr></thead><tbody>' + rows.map(function(r){
     return '<tr><td class="r num">' + fmt(r.amount) + ' <span class="mut">' + esc(curKo(r.currency)) + '</span>' + (r.corrupted ? '<span class="tag">타락</span>' : '') + '</td><td>' + esc(r.account) + '</td><td class="mut">' + esc(agoIso(r.indexed)) + '</td></tr>';
   }).join('') + '</tbody></table>';
-  return '<div class="live">' + top + best + table + '</div>';
+  return '<div class="live">' + top + best + table + cond + '</div>';
 }
 function bindLive(){
   var slot = $('liveSlot'); if (!slot) return;
@@ -2176,7 +2304,7 @@ $('quitBtn').addEventListener('click', function(){
     tokenLost = true; clearInterval(clip.timer); lwStop();
     document.body.innerHTML = '<section class="gate"><div class="gate-card" style="text-align:center"><h1>프로그램을 껐어요</h1>' +
       '<p class="lead" style="margin:0">다시 켜려면 바탕화면이나 시작 메뉴의 <b>POE2 시세 대시보드</b>를 실행하세요. 이 탭은 닫아도 돼요.</p></div></section>';
-    document.title = 'POE2 시세 판독기 v0.77 (꺼짐)';
+    document.title = 'POE2 시세 판독기 v0.78 (꺼짐)';
   });
 });
 var TEST_Q = JSON.stringify({ query: { status: { option: 'online' }, type: '신성한 오브' }, sort: { price: 'asc' } });
@@ -2199,6 +2327,7 @@ if (viaLocal) {
 // 카카오 거래소 검색 페이지 (로그인한 내 브라우저에서 열림, 가격 낮은 순)
 function kakaoUrl(it, base){
   if (!state.league) return null;
+  if (rareItem(it) && tstats.ko) return 'https://poe.kakaogames.com/trade2/search/poe2/' + encodeURIComponent(state.league) + '?q=' + encodeURIComponent(tradeQuery(it, base));   // 희귀 템은 옵션 조건 그대로
   var q = { status: { option: 'online' }, filters: { trade_filters: { filters: { indexed: { option: '1hour' } } } } };   // 거래소 '등록 완료: 1시간 전까지' — 오래 방치된 미끼 매물 제외
   if (it.kind === 'unique') { q.name = it.ko; if (base) q.type = IDX.koByEn[base] || base; }
   else q.type = it.ko;

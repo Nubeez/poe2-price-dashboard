@@ -5,8 +5,8 @@
 # -Hidden: 바탕화면 바로가기로 켤 때(검은 창 없이). 오류는 알림 창으로, 기록은 %LOCALAPPDATA%\POE2시세대시보드\logs 에 남깁니다.
 param([switch]$Hidden, [int]$ReloadFrom = 0)   # -ReloadFrom: 자동 업데이트로 다시 켤 때 이전 포트. 같은 포트면 기존 화면이 스스로 새로고침하므로 새 창을 안 엶
 $ErrorActionPreference = 'Stop'
-$appVer = 'v0.77'   # 화면에 보이는 버전
-$appBuild = 20      # 업데이트 비교용 정수(manifest.version = v<build>), 올리기만 할 것
+$appVer = 'v0.78'   # 화면에 보이는 버전
+$appBuild = 21      # 업데이트 비교용 정수(manifest.version = v<build>), 올리기만 할 것
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 function Fail([string]$msg) {
@@ -436,6 +436,59 @@ function Trade-Static {
   Write-Host ("  [{0:HH:mm:ss}] 거래소 재화 한글 이름 {1}개 받음" -f (Get-Date), $map.Count)
   return $json
 }
+# 희귀 템 옵션 검색용 거래소 옵션 글자틀(data/stats): 한글(카카오) + 영어(pathofexile.com, 영어로 복사한 템용). id는 둘이 같음.
+# 하루에 한 번만 받아 이 PC에 저장. 응답 = { ok, ko: [[id, 글자틀, 종류]], en: [...] }
+$statsFile = Join-Path $dataDir 'trade_stats.json'
+function Stats-Rows([string]$text) {
+  Add-Type -AssemblyName System.Web.Extensions
+  $js = New-Object System.Web.Script.Serialization.JavaScriptSerializer; $js.MaxJsonLength = 50000000
+  $o = $js.DeserializeObject($text); $seen = @{}; $rows = New-Object System.Collections.ArrayList
+  foreach ($g in @($o['result'])) {
+    $gid = [string]$g['id']; if ($gid -in @('pseudo', 'sanctum', 'skill')) { continue }
+    foreach ($e in @($g['entries'])) {
+      $id = [string]$e['id']; $k = $id.Substring($id.IndexOf('.') + 1); $tx = [string]$e['text']
+      if ($tx.Length -lt 1 -or $tx.Length -gt 300) { continue }
+      if ($seen.ContainsKey($k)) { $r = $rows[$seen[$k]]; if ($r[2] -notlike ('*' + $gid.Substring(0, 2) + '*')) { $r[2] += $gid.Substring(0, 2) }; continue }
+      $seen[$k] = $rows.Add(@($k, $tx, $gid.Substring(0, 2)))
+    }
+  }
+  return ,$rows
+}
+function Trade-Stats {
+  if ($trade.stats -and ((Get-Date) - $trade.stats.t).TotalHours -lt 24) { return $trade.stats.json }
+  if (-not $trade.stats -and (Test-Path $statsFile)) {
+    try {
+      $age = ((Get-Date) - (Get-Item $statsFile).LastWriteTime).TotalHours
+      $j = [IO.File]::ReadAllText($statsFile, $utf8)
+      if ($j.StartsWith('{"ok":true')) { $trade.stats = @{ t = (Get-Date).AddHours(-$age); json = $j }; if ($age -lt 24) { return $j } }
+    } catch {}
+  }
+  if ((Get-Date) -lt $trade.blockedUntil -or ($trade.statsTry -and ((Get-Date) - $trade.statsTry).TotalMinutes -lt 10)) {
+    if ($trade.stats) { return $trade.stats.json }
+    return (Err-Json 'rate')
+  }
+  $trade.statsTry = Get-Date
+  $sess = Load-Session; if (-not $sess) { $sess = @{ cookie = ''; ua = '' } }
+  $r = Trade-Call 'GET' ($tradeBase + 'data/stats') $null $sess
+  $e = Trade-Error $r
+  if ($e) { if ($trade.stats) { return $trade.stats.json }; return (Err-Json $e) }
+  $ko = Stats-Rows $r.text
+  if ($ko.Count -lt 100) { if ($trade.stats) { return $trade.stats.json }; return (Err-Json 'upstream') }
+  $en = @()
+  try {   # 영어 글자틀은 없어도 됨 (한글 템은 그대로 검색)
+    $q = [System.Net.HttpWebRequest]::Create('https://www.pathofexile.com/api/trade2/data/stats')
+    $q.Timeout = 15000; $q.UserAgent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'; $q.Accept = 'application/json'
+    $q.AutomaticDecompression = [System.Net.DecompressionMethods]::GZip -bor [System.Net.DecompressionMethods]::Deflate
+    $rs = $q.GetResponse(); try { $sr = New-Object IO.StreamReader($rs.GetResponseStream(), [Text.Encoding]::UTF8); $en = Stats-Rows $sr.ReadToEnd(); $sr.Close() } finally { $rs.Close() }
+  } catch { Write-Host ("  영어 옵션 목록을 받지 못했어요: {0}" -f (Mask $_.Exception.Message)) -ForegroundColor Yellow }
+  Add-Type -AssemblyName System.Web.Extensions
+  $js = New-Object System.Web.Script.Serialization.JavaScriptSerializer; $js.MaxJsonLength = 50000000
+  $json = '{"ok":true,"ko":' + $js.Serialize($ko) + ',"en":' + $js.Serialize(@($en)) + '}'
+  $trade.stats = @{ t = Get-Date; json = $json }
+  try { Ensure-DataDir; [IO.File]::WriteAllText($statsFile, $json, $utf8) } catch {}
+  Write-Host ("  [{0:HH:mm:ss}] 거래소 옵션 목록 받음 (한글 {1}개, 영어 {2}개)" -f (Get-Date), $ko.Count, @($en).Count)
+  return $json
+}
 # ---------- 카카오 로그인 창 ----------
 # 크롬(없으면 엣지)을 평소 브라우저와 따로 떨어진 전용 프로필(%LOCALAPPDATA%\POE2시세대시보드\login_profile, 내 계정만 열림)로 열고,
 # 그 창에서 사용자가 카카오 페이지에 직접 로그인하면, 그 창의 쿠키 중 poe.kakaogames.com 에 보내지는 것만 받아 저장합니다.
@@ -807,6 +860,11 @@ try {
         elseif ($path -eq '/api/trade/static' -and $m -eq 'GET') {
           $out = $null
           try { $out = Trade-Static } catch { $out = Err-Json 'network' $_.Exception.Message }
+          Send $ctx 200 $J $utf8.GetBytes($out)
+        }
+        elseif ($path -eq '/api/trade/stats' -and $m -eq 'GET') {
+          $out = $null
+          try { $out = Trade-Stats } catch { $out = Err-Json 'network' $_.Exception.Message }
           Send $ctx 200 $J $utf8.GetBytes($out)
         }
         elseif ($path -eq '/api/trade/search' -and $m -eq 'POST') {
