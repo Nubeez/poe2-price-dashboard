@@ -1,19 +1,19 @@
 {
- "version": "v17",
+ "version": "v18",
  "date": "2026-12-17",
- "notes": "- 커서가 링크칸·검색칸에 있어도 아이템 붙여넣기 되게 수정\n- 코드 받았을 때 작은 저장 버튼 없앰 (오른쪽 큰 버튼만)",
+ "notes": "- 끝에 = 가 붙은 Path of Building 코드도 인식\n- 커서가 링크칸·검색칸에 있어도 아이템 붙여넣기 되게 수정",
  "files": [
   {
    "name": "poe2-price.html",
    "path": "app/poe2-price.html",
-   "sha256": "06ae1969bf57997915331d9dfb0a05c8307761b20633da8938eb753064824c9b",
-   "size": 483884
+   "sha256": "01a47edefd811d22527b5221dad001932c0efe1028053d1e796b5de5b5fc37f9",
+   "size": 484097
   },
   {
    "name": "server.ps1",
    "path": "app/server.ps1",
-   "sha256": "5831e04605c841befd07ea9e25235322139a106acedc60b888394e180ad10072",
-   "size": 55367
+   "sha256": "3eb0c77813ba11c218e3d53b9d1aa5a17dbd873cba71e72aa4ea61a04c84c6f0",
+   "size": 55375
   },
   {
    "name": "stop.ps1",
@@ -24,8 +24,8 @@
   {
    "name": "사용법.txt",
    "path": "app/usage.txt",
-   "sha256": "e44cc980ed84c9e20fa6be26f7f68f45662b3244c3904225ee1a5c5036cf7399",
-   "size": 15836
+   "sha256": "9c32e890ec89c3374a6d37860d62024b55f39894c4454d20a7a6b373ea7b0de0",
+   "size": 15936
   },
   {
    "name": "app.ico",
@@ -34,5 +34,5 @@
    "size": 19272
   }
  ],
- "label": "v0.74"
+ "label": "v0.75"
 }

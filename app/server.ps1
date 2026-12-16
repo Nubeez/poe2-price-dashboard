@@ -5,8 +5,8 @@
 # -Hidden: 바탕화면 바로가기로 켤 때(검은 창 없이). 오류는 알림 창으로, 기록은 %LOCALAPPDATA%\POE2시세대시보드\logs 에 남깁니다.
 param([switch]$Hidden, [int]$ReloadFrom = 0)   # -ReloadFrom: 자동 업데이트로 다시 켤 때 이전 포트. 같은 포트면 기존 화면이 스스로 새로고침하므로 새 창을 안 엶
 $ErrorActionPreference = 'Stop'
-$appVer = 'v0.74'   # 화면에 보이는 버전
-$appBuild = 17      # 업데이트 비교용 정수(manifest.version = v<build>), 올리기만 할 것
+$appVer = 'v0.75'   # 화면에 보이는 버전
+$appBuild = 18      # 업데이트 비교용 정수(manifest.version = v<build>), 올리기만 할 것
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 function Fail([string]$msg) {
@@ -687,7 +687,7 @@ function Norm-Clip([string]$t) {
 # 아이템 글자 판별(느슨하게): 구분선(----- 5개 이상) + 3줄 이상, 또는 희귀도/아이템 종류 줄 + 2줄 이상
 function Clip-Kind([string]$t) {
   if ($t.Length -lt 10) { return 'other' }
-  if ($t.Length -le 500000 -and $t -cmatch '^eN[A-Za-z0-9_\-]{200,}$') { return 'pob' }   # poe.ninja의 Path of Building 가져오기 코드
+  if ($t.Length -le 500000 -and $t -cmatch '^eN[A-Za-z0-9_\-+/]{200,}={0,2}$') { return 'pob' }   # poe.ninja의 Path of Building 가져오기 코드
   if ($t.Length -gt 20000) { return 'other' }
   $lines = @($t -split "`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ })
   $sep = $t -match '(?m)^\s*-{5,}\s*$'
