@@ -1,18 +1,18 @@
 {
- "version": "v14",
+ "version": "v15",
  "date": "2026-12-17",
- "notes": "- 버전 글자 눌러도 업데이트 내역이 안 열리게 (옆 [업데이트 내역 보기] 버튼만)",
+ "notes": "- Path of Building 코드를 붙여 넣고 오른쪽 큰 저장 버튼을 눌러도 그 코드로 저장 (\"링크가 아니에요\" 오류 수정)\n- 버전 글자 눌러도 업데이트 내역이 안 열리게",
  "files": [
   {
    "name": "poe2-price.html",
    "path": "app/poe2-price.html",
-   "sha256": "ecb328f4219d5ff52f1d9d670534907fdcbce2eda377fd99eac038d9defa1c66",
-   "size": 482799
+   "sha256": "1cc73645dab601a60c8c6a0d7d254d51a730e13016d09c072b0007a12f28fdd5",
+   "size": 483729
   },
   {
    "name": "server.ps1",
    "path": "app/server.ps1",
-   "sha256": "ec7303b284731dd28010f43c290bc1ada43abc5c0d6879546ab2062693d79e2e",
+   "sha256": "9892315ba99e5dc24cfdf85ab5a2e168368f70f6e5404fe0ce020bae3f6f1b28",
    "size": 55367
   },
   {
@@ -24,8 +24,8 @@
   {
    "name": "사용법.txt",
    "path": "app/usage.txt",
-   "sha256": "e3d2b3bd2b95e7a544d0c52f224b583a853512a3e12199986e479e1271b16e7c",
-   "size": 15313
+   "sha256": "cfb434173c432b8e9372e2cc64b43b9fbc0314f1ee497158fe880d93933135aa",
+   "size": 15511
   },
   {
    "name": "app.ico",
@@ -34,5 +34,5 @@
    "size": 19272
   }
  ],
- "label": "v0.71"
+ "label": "v0.72"
 }
