@@ -1,18 +1,18 @@
 {
- "version": "v18",
+ "version": "v19",
  "date": "2026-12-17",
- "notes": "- 끝에 = 가 붙은 Path of Building 코드도 인식\n- 커서가 링크칸·검색칸에 있어도 아이템 붙여넣기 되게 수정",
+ "notes": "- 영어 아이템 글자(poe.ninja 복사)도 한글로 바꿔 시세 찾기·목표 % 판정\n- 끝에 = 붙은 Path of Building 코드도 인식",
  "files": [
   {
    "name": "poe2-price.html",
    "path": "app/poe2-price.html",
-   "sha256": "01a47edefd811d22527b5221dad001932c0efe1028053d1e796b5de5b5fc37f9",
-   "size": 484097
+   "sha256": "364e00d3710f7e21dab5dcfdf298c78d3a0ca570ac9d0bb559ddb227f22233f2",
+   "size": 486334
   },
   {
    "name": "server.ps1",
    "path": "app/server.ps1",
-   "sha256": "3eb0c77813ba11c218e3d53b9d1aa5a17dbd873cba71e72aa4ea61a04c84c6f0",
+   "sha256": "430a9b9afd6a60f4d51e0e513738c1919229aae8fd733a0cb857de2f8a2569d0",
    "size": 55375
   },
   {
@@ -24,8 +24,8 @@
   {
    "name": "사용법.txt",
    "path": "app/usage.txt",
-   "sha256": "9c32e890ec89c3374a6d37860d62024b55f39894c4454d20a7a6b373ea7b0de0",
-   "size": 15936
+   "sha256": "4de17050fedd045454a838560bf8a9da65c726496b51e3cde0cbb8a05f367fc0",
+   "size": 16111
   },
   {
    "name": "app.ico",
@@ -34,5 +34,5 @@
    "size": 19272
   }
  ],
- "label": "v0.75"
+ "label": "v0.76"
 }
