@@ -1,0 +1,37 @@
+{
+ "version": "v10",
+ "date": "2026-12-16",
+ "notes": "- 빌드 목표 장비 알림\n- 착용 장비 한번에 저장\n- 자동 업데이트·업데이트 내역",
+ "files": [
+  {
+   "name": "poe2-price.html",
+   "path": "app/poe2-price.html",
+   "sha256": "1b31a2e46ef9bc119e2eaf8ffe7183e7dab1a5835949f5b381bacaf5328a823d",
+   "size": 467383
+  },
+  {
+   "name": "server.ps1",
+   "path": "app/server.ps1",
+   "sha256": "2c8ea3030e96f66fcc8fbd0f6e52e9e6dee6016dc96e19f462808a4ebd427074",
+   "size": 53042
+  },
+  {
+   "name": "stop.ps1",
+   "path": "app/stop.ps1",
+   "sha256": "ae98864f26ba23336545aafd7277ba2e7aa8efabd3ce125b45ff7090a1d1a17e",
+   "size": 1606
+  },
+  {
+   "name": "사용법.txt",
+   "path": "app/usage.txt",
+   "sha256": "c9cf496e36ea8da1ddb6b2cee0d12f655e148cb7a0e36a6e80be6b464a9a16ef",
+   "size": 13888
+  },
+  {
+   "name": "app.ico",
+   "path": "app/app.ico",
+   "sha256": "13ce4699c367c4e6a9844d1e1f8fac2dd17b8992cf9306322a2dbc709dc64c74",
+   "size": 19272
+  }
+ ]
+}
