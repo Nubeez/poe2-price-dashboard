@@ -3,10 +3,10 @@
 # 이 PC(localhost)에서만 열리고, 외부에서는 접속할 수 없습니다. 끄려면 이 창을 닫으세요.
 # 실행할 때마다 새 열쇠(토큰)를 만들어 이 창이 연 대시보드 화면만 /api 를 부를 수 있게 합니다.
 # -Hidden: 바탕화면 바로가기로 켤 때(검은 창 없이). 오류는 알림 창으로, 기록은 %LOCALAPPDATA%\POE2시세대시보드\logs 에 남깁니다.
-param([switch]$Hidden)
+param([switch]$Hidden, [int]$ReloadFrom = 0)   # -ReloadFrom: 자동 업데이트로 다시 켤 때 이전 포트. 같은 포트면 기존 화면이 스스로 새로고침하므로 새 창을 안 엶
 $ErrorActionPreference = 'Stop'
-$appVer = 'v0.5'   # 화면에 보이는 버전
-$appBuild = 11      # 업데이트 비교용 정수(manifest.version = v<build>), 올리기만 할 것
+$appVer = 'v0.6'   # 화면에 보이는 버전
+$appBuild = 12      # 업데이트 비교용 정수(manifest.version = v<build>), 올리기만 할 것
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 function Fail([string]$msg) {
@@ -68,7 +68,7 @@ $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
 function Rand-Hex([int]$n) { $b = New-Object byte[] $n; $rng.GetBytes($b); return (-join ($b | ForEach-Object { $_.ToString('x2') })) }
 $token = Rand-Hex 32   # 이번 실행 전용 열쇠. 대시보드 화면에만 심어서 넘겨 줌
 $htmlBytes = (New-Object System.Text.UTF8Encoding($false)).GetBytes(([IO.File]::ReadAllText($htmlPath, [Text.Encoding]::UTF8)).Replace('__POE2_TOKEN__', $token))
-Start-Process $url
+if ($ReloadFrom -ne $port) { Start-Process $url }
 
 function Send($ctx, [int]$code, [string]$type, [byte[]]$bytes) {
   $res = $ctx.Response
@@ -317,7 +317,7 @@ function Upd-Apply {
 function Upd-Restart {
   $sp = (Join-Path $root 'server.ps1').Replace("'", "''")
   $ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-  Start-Process -FilePath $ps -WindowStyle Hidden -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-Command', "Start-Sleep -Seconds 2; & '$sp' -Hidden")
+  Start-Process -FilePath $ps -WindowStyle Hidden -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-Command', "Start-Sleep -Seconds 2; & '$sp' -Hidden -ReloadFrom $port")
 }
 
 # 빌드 목표 장비: poe.ninja 캐릭터 장비. 캐릭터 페이지에서 데이터 버전을 읽은 뒤 장비 JSON을 그대로 넘김(화면에서 필요한 것만 씀)
@@ -614,6 +614,15 @@ function Host-Ok($ctx) {
   $h = [string]$ctx.Request.Headers['Host']
   return ($h -eq "localhost:$port" -or $h -eq "127.0.0.1:$port")
 }
+# 주소 값은 UTF-8로 직접 풂. Windows PowerShell 5.1의 QueryString은 한글을 시스템 코드(CP949)로 풀어 깨뜨림(호린이·샤다우 같은 이름)
+function Q-Utf8($ctx, [string]$k) {
+  $raw = [string]$ctx.Request.RawUrl; $i = $raw.IndexOf('?'); if ($i -lt 0) { return '' }
+  foreach ($kv in $raw.Substring($i + 1).Split('&')) {
+    $p = $kv.Split([char[]]'=', 2)
+    if ($p.Count -eq 2 -and [Uri]::UnescapeDataString($p[0]) -eq $k) { try { return [Uri]::UnescapeDataString($p[1].Replace('+', ' ')) } catch { return '' } }
+  }
+  return ''
+}
 function Is-OwnPage($ctx) {
   if (-not (Host-Ok $ctx)) { return $false }
   $o = [string]$ctx.Request.Headers['Origin']
@@ -815,7 +824,7 @@ try {
         if ($restart) { try { Upd-Restart } catch {}; $quitNow = $true }
       }
       elseif ($path -eq '/api/build/ninja' -and $ctx.Request.HttpMethod -eq 'GET') {
-        $kind = [string]$ctx.Request.QueryString['kind']; $lg = [string]$ctx.Request.QueryString['league']; $ac = [string]$ctx.Request.QueryString['account']; $nm = [string]$ctx.Request.QueryString['name']
+        $kind = Q-Utf8 $ctx 'kind'; $lg = Q-Utf8 $ctx 'league'; $ac = Q-Utf8 $ctx 'account'; $nm = Q-Utf8 $ctx 'name'
         $okName = '^[^/\\?#&%\s<>"'']{1,64}$'
         if ($kind -notmatch '^(builds|profile)$' -or $lg -notmatch '^[a-z0-9-]{1,60}$' -or $ac -notmatch $okName -or $nm -notmatch $okName) { Send $ctx 400 'application/json; charset=utf-8' $utf8.GetBytes('{"ok":false,"error":"bad"}'); continue }
         $out = $null
