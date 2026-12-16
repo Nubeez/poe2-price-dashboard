@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>POE2 시세 판독기 v0.76</title>
+<title>POE2 시세 판독기 v0.77</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://cdn.jsdelivr.net; font-src https://cdn.jsdelivr.net; img-src https: data:; media-src data:; connect-src 'self' https://poe.ninja; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css" integrity="sha384-uR1wgObmx89ZQ4VVXHdzjbDJZ1PvBK01K+E3GebmaBKdZ87qRJvBWPoPbzWeEd5T" crossorigin="anonymous">
@@ -315,7 +315,7 @@ body.tgt-flash .tgt{animation:tflash 1.2s ease-out 2}
 </head>
 <body>
 <header class="bar">
-  <div class="brand"><svg class="i" viewBox="0 0 24 24" style="color:var(--accent)"><path d="M12 2 4 7v10l8 5 8-5V7z"/><path d="m12 7 4 2.5v5L12 17l-4-2.5v-5z"/></svg>POE2 시세 판독기<span class="ver" id="verLbl">v0.76</span><button class="chgbtn" id="chgBtn" type="button">업데이트 내역 보기</button></div>
+  <div class="brand"><svg class="i" viewBox="0 0 24 24" style="color:var(--accent)"><path d="M12 2 4 7v10l8 5 8-5V7z"/><path d="m12 7 4 2.5v5L12 17l-4-2.5v-5z"/></svg>POE2 시세 판독기<span class="ver" id="verLbl">v0.77</span><button class="chgbtn" id="chgBtn" type="button">업데이트 내역 보기</button></div>
   <label class="field">리그 <select id="league" aria-label="리그 선택"><option>불러오는 중…</option></select></label>
   <span class="clipchip" id="clipchip" title="게임에서 Ctrl+C로 복사한 아이템을 자동으로 받아요">Ctrl+C 자동 받기</span>
   <button class="btn conn" id="connBtn" type="button"><span class="dot" id="connDot"></span><span id="connLabel">카카오 로그인 연결</span></button>
@@ -324,6 +324,12 @@ body.tgt-flash .tgt{animation:tflash 1.2s ease-out 2}
   <button class="btn" id="quitBtn" type="button" hidden title="프로그램을 끕니다. 다시 켜려면 바탕화면이나 시작 메뉴의 POE2 시세 대시보드를 실행하세요."><svg class="i" viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M6.4 6.4a8 8 0 1 0 11.2 0"/></svg>끄기</button>
 </header>
 
+<dialog class="chg" id="pobDlg" aria-labelledby="pobTitle">
+  <h2 id="pobTitle">Path of Building 코드를 인식했어요</h2>
+  <p id="pobInfo" style="margin:0 0 6px;font-size:14px"></p>
+  <p style="margin:0;font-size:13.5px;color:var(--muted)">어떻게 저장할까요?</p>
+  <div class="dlg-actions"><button class="btn primary" id="pobDT" type="button">목표 장비로 저장</button><button class="btn" id="pobDE" type="button">내 착용 장비로 저장</button><button class="btn" id="pobDX" type="button">닫기</button></div>
+</dialog>
 <dialog class="chg" id="chgDlg" aria-labelledby="chgTitle">
   <h2 id="chgTitle">업데이트 내역</h2>
   <div id="chgList"></div>
@@ -1574,6 +1580,8 @@ function tryPob(txt){
     tstate.pob = res;
     tstate.msg = { kind: 'info', text: 'Path of Building 코드를 받았어요 (장비 ' + list.length + '개' + (P.level ? ', 레벨 ' + P.level : '') + '). 오른쪽 [목표 장비로 저장] 또는 [내 착용 장비로 저장]을 눌러 주세요.' };
     drawTgt();
+    // 받았다는 걸 확실히 알 수 있게 팝업으로도 물어봄 (사용자 요청 2026-12-17)
+    var dl = $('pobDlg'); if (dl && dl.showModal) { $('pobInfo').textContent = '장비 ' + list.length + '개' + (P.level ? ' · 레벨 ' + P.level : '') + ' (보석·플라스크는 빠져요)'; if (!dl.open) dl.showModal(); $('pobDT').focus(); }
   }).catch(function(e){ tstate.pob = null; tstate.msg = { kind: 'err', text: e && e.message === 'old' ? '이 브라우저는 Path of Building 코드를 풀 수 없어요. 크롬이나 엣지 최신 버전으로 열어 주세요.' : 'Path of Building 코드를 읽지 못했어요. 코드를 통째로 다시 복사해 주세요.' }; drawTgt(); });
   return true;
 }
@@ -1623,7 +1631,7 @@ function runImport(asTarget){
   var inp = $('nlink'); if (!inp || tstate.busy) return;
   var link = inp.value;
   // Path of Building 코드를 받아 둔 상태거나 칸에 코드를 넣었으면 큰 버튼도 그 코드로 저장
-  if (tstate.pob) { var r = tstate.pob; tstate.pob = null; inp.value = ''; importDone(r, asTarget); return; }
+  if (tstate.pob) { var r = tstate.pob; tstate.pob = null; inp.value = ''; if ($('pobDlg').open) $('pobDlg').close(); importDone(r, asTarget); return; }
   if (/^\s*eN[A-Za-z0-9_\-+\/]{200,}={0,2}\s*$/.test(link)) { tstate.pending = { asTarget: asTarget, L: null }; inp.value = ''; tryPob(link); return; }
   if (!link.trim()) { tstate.msg = { kind: 'err', text: 'poe.ninja 캐릭터 링크나 Path of Building 코드를 먼저 칸에 붙여 넣어 주세요.' }; drawTgt(); return; }
   tstate.busy = true; tstate.msg = { kind: 'busy', text: 'poe.ninja에서 장비를 받는 중이에요' }; drawTgt();
@@ -1752,6 +1760,7 @@ drawTgt();
 
 /* ---------- 업데이트 내역 ([업데이트 내역 보기] 버튼) ---------- */
 var CHANGES = [
+  ['v0.77', '2026-12-17', ['Path of Building 코드를 받으면 「코드를 인식했어요」 팝업이 떠서 바로 목표/착용으로 저장', '이름 후보 칸에 뜨던 영어 내부 항목([DNT] 등) 숨김']],
   ['v0.76', '2026-12-17', ['poe.ninja 등에서 복사한 영어 아이템 글자도 한글 이름으로 바꿔 시세를 찾음 (고유·베이스·화폐, 마법 템은 이름 안 베이스)', '영어 아이템도 목표 대비 % 판정 (Item Class 줄이 없어도 베이스로 부위 판단)']],
   ['v0.75', '2026-12-17', ['끝에 = 가 붙은 Path of Building 코드도 인식 (예전엔 "링크가 아니에요"가 뜸)']],
   ['v0.74', '2026-12-17', ['커서가 링크칸·검색칸에 있을 때 아이템 글자를 붙여 넣으면 칸에 글자만 들어가고 시세가 안 뜨던 문제 수정']],
@@ -1777,6 +1786,10 @@ function drawChanges(){
 function openChanges(){ drawChanges(); var d = $('chgDlg'); if (d.showModal) d.showModal(); }
 $('chgBtn').addEventListener('click', openChanges);
 $('chgClose').addEventListener('click', function(){ $('chgDlg').close(); });
+function pobPick(asTarget){ $('pobDlg').close(); var r = tstate.pob; if (!r) return; tstate.pob = null; importDone(r, asTarget); var tp = $('tgtPanel'); if (tp && tp.scrollIntoView) tp.scrollIntoView({ block: 'start' }); }
+$('pobDT').addEventListener('click', function(){ pobPick(true); });
+$('pobDE').addEventListener('click', function(){ pobPick(false); });
+$('pobDX').addEventListener('click', function(){ $('pobDlg').close(); });
 
 /* ---------- 자동 업데이트 (v10) ----------
    켤 때 한 번 새 버전을 확인 → 창에서 [업데이트]를 누르면 실행기가 파일을 받아 확인(SHA-256)·백업 후 바꾸고 다시 켬 */
@@ -1919,7 +1932,7 @@ function render(m, silent){
   });
   bindFix();
   if (liveKey) startLive(it, m.base, liveKey, silent); else { live.key = null; live.item = null; clearTimeout(live.timer); live.token++; }
-  document.title = it.ko + (main ? ' · ' + fmt(main.value) + ' ' + cur : '') + ' | POE2 시세 v0.76';
+  document.title = it.ko + (main ? ' · ' + fmt(main.value) + ' ' + cur : '') + ' | POE2 시세 v0.77';
   if (!silent && main) addHistory(it, m.base || main.baseType, main);
 }
 
@@ -2163,7 +2176,7 @@ $('quitBtn').addEventListener('click', function(){
     tokenLost = true; clearInterval(clip.timer); lwStop();
     document.body.innerHTML = '<section class="gate"><div class="gate-card" style="text-align:center"><h1>프로그램을 껐어요</h1>' +
       '<p class="lead" style="margin:0">다시 켜려면 바탕화면이나 시작 메뉴의 <b>POE2 시세 대시보드</b>를 실행하세요. 이 탭은 닫아도 돼요.</p></div></section>';
-    document.title = 'POE2 시세 판독기 v0.76 (꺼짐)';
+    document.title = 'POE2 시세 판독기 v0.77 (꺼짐)';
   });
 });
 var TEST_Q = JSON.stringify({ query: { status: { option: 'online' }, type: '신성한 오브' }, sort: { price: 'asc' } });
@@ -2198,7 +2211,7 @@ function note(kind, text){
 }
 
 function fixHtml(sugg){
-  var chips = (sugg || []).slice(0, 5).map(function(o){ return '<button type="button" class="chip" data-id="' + o.id + '">' + esc(o.ko) + '</button>'; }).join('');
+  var chips = (sugg || []).filter(function(o){ return /[가-힣]/.test(o.ko) && !/\[DNT\]/i.test(o.ko); }).slice(0, 5).map(function(o){ return '<button type="button" class="chip" data-id="' + o.id + '">' + esc(o.ko) + '</button>'; }).join('');
   return '<div class="fix"><h4>이름이 다르면 직접 고르기</h4>' +
     '<div class="searchbox"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>' +
     '<input id="q" type="search" autocomplete="off" placeholder="한글 또는 영문 아이템 이름" aria-label="아이템 이름 검색" role="combobox" aria-expanded="false" aria-controls="sugg"></div>' +

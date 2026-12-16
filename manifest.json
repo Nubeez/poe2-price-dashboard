@@ -1,18 +1,18 @@
 {
- "version": "v19",
+ "version": "v20",
  "date": "2026-12-17",
- "notes": "- 영어 아이템 글자(poe.ninja 복사)도 한글로 바꿔 시세 찾기·목표 % 판정\n- 끝에 = 붙은 Path of Building 코드도 인식",
+ "notes": "- PoB 코드 받으면 「인식했어요」 팝업에서 바로 저장\n- 영어 아이템 글자도 한글로 바꿔 시세 찾기",
  "files": [
   {
    "name": "poe2-price.html",
    "path": "app/poe2-price.html",
-   "sha256": "364e00d3710f7e21dab5dcfdf298c78d3a0ca570ac9d0bb559ddb227f22233f2",
-   "size": 486334
+   "sha256": "6ce92e1062918e9d9f70473af6d2f54c00d8a6feda6fd75a88cbd3ac20f37962",
+   "size": 488014
   },
   {
    "name": "server.ps1",
    "path": "app/server.ps1",
-   "sha256": "430a9b9afd6a60f4d51e0e513738c1919229aae8fd733a0cb857de2f8a2569d0",
+   "sha256": "4dffaef618152b799da6594c86bb850741c912c92da4801faabcdf7ada66b4e6",
    "size": 55375
   },
   {
@@ -24,8 +24,8 @@
   {
    "name": "사용법.txt",
    "path": "app/usage.txt",
-   "sha256": "4de17050fedd045454a838560bf8a9da65c726496b51e3cde0cbb8a05f367fc0",
-   "size": 16111
+   "sha256": "cbf5caab1541c3420d951a0cace4c5940ae31843e5058021392ec9331a082079",
+   "size": 16330
   },
   {
    "name": "app.ico",
@@ -34,5 +34,5 @@
    "size": 19272
   }
  ],
- "label": "v0.76"
+ "label": "v0.77"
 }
