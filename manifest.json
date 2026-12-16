@@ -1,19 +1,19 @@
 {
  "version": "v11",
  "date": "2026-12-17",
- "notes": "- 「업데이트 내역 보기」 버튼 추가\n- 자동 업데이트 시험 버전",
+ "notes": "- 버전 번호를 v0.5로 정리\n- 「업데이트 내역 보기」 버튼 추가",
  "files": [
   {
    "name": "poe2-price.html",
    "path": "app/poe2-price.html",
-   "sha256": "49e653fd7cb3f8e9a3513304f16efbef8d4b313652c4febe5c379c85f2178164",
-   "size": 468078
+   "sha256": "9c5e80ba3cab73322d8363fdbf12e429ab5372b483eb0438e7e121ae4187c946",
+   "size": 467980
   },
   {
    "name": "server.ps1",
    "path": "app/server.ps1",
-   "sha256": "8cc2b4c598570b0fee793cb0fdb15ffde6826178d87f0e70a35e9b81ec32d385",
-   "size": 53042
+   "sha256": "5959284bbba15aa4d670bad8b4a5aa5fc1f7faab9c889d8120b80b5eb663a0b7",
+   "size": 53480
   },
   {
    "name": "stop.ps1",
@@ -24,8 +24,8 @@
   {
    "name": "사용법.txt",
    "path": "app/usage.txt",
-   "sha256": "c9cf496e36ea8da1ddb6b2cee0d12f655e148cb7a0e36a6e80be6b464a9a16ef",
-   "size": 13888
+   "sha256": "a9dd9ff5a82f8f5881cbb179e2462f880c4a7515f757d59e7594fcb6d4c84d90",
+   "size": 13977
   },
   {
    "name": "app.ico",
@@ -33,5 +33,6 @@
    "sha256": "13ce4699c367c4e6a9844d1e1f8fac2dd17b8992cf9306322a2dbc709dc64c74",
    "size": 19272
   }
- ]
+ ],
+ "label": "v0.5"
 }

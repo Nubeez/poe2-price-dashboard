@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>POE2 시세 판독기 v11</title>
+<title>POE2 시세 판독기 v0.5</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://cdn.jsdelivr.net; font-src https://cdn.jsdelivr.net; img-src https: data:; media-src data:; connect-src 'self' https://poe.ninja; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css" integrity="sha384-uR1wgObmx89ZQ4VVXHdzjbDJZ1PvBK01K+E3GebmaBKdZ87qRJvBWPoPbzWeEd5T" crossorigin="anonymous">
@@ -316,7 +316,7 @@ body.tgt-flash .tgt{animation:tflash 1.2s ease-out 2}
 </head>
 <body>
 <header class="bar">
-  <div class="brand"><svg class="i" viewBox="0 0 24 24" style="color:var(--accent)"><path d="M12 2 4 7v10l8 5 8-5V7z"/><path d="m12 7 4 2.5v5L12 17l-4-2.5v-5z"/></svg>POE2 시세 판독기<button class="ver" id="verBtn" type="button" title="업데이트 내역 보기">v11</button><button class="chgbtn" id="chgBtn" type="button">업데이트 내역 보기</button></div>
+  <div class="brand"><svg class="i" viewBox="0 0 24 24" style="color:var(--accent)"><path d="M12 2 4 7v10l8 5 8-5V7z"/><path d="m12 7 4 2.5v5L12 17l-4-2.5v-5z"/></svg>POE2 시세 판독기<button class="ver" id="verBtn" type="button" title="업데이트 내역 보기">v0.5</button><button class="chgbtn" id="chgBtn" type="button">업데이트 내역 보기</button></div>
   <label class="field">리그 <select id="league" aria-label="리그 선택"><option>불러오는 중…</option></select></label>
   <span class="clipchip" id="clipchip" title="게임에서 Ctrl+C로 복사한 아이템을 자동으로 받아요">Ctrl+C 자동 받기</span>
   <button class="btn conn" id="connBtn" type="button"><span class="dot" id="connDot"></span><span id="connLabel">카카오 로그인 연결</span></button>
@@ -1575,15 +1575,14 @@ drawTgt();
 
 /* ---------- 업데이트 내역 (왼쪽 위 버전 글자를 누르면) ---------- */
 var CHANGES = [
-  ['v11', '2026-12-17', ['왼쪽 위 버전 글자 옆에 「업데이트 내역 보기」 버튼을 크게 추가했어요.', '자동 업데이트 시험: 업데이트 알림으로 바로 받아지는지 확인한 버전이에요.']],
-  ['v10', '2026-12-16', ['빌드 목표 장비: poe.ninja 캐릭터 링크를 넣으면 부위별 목표로 저장, 템을 Ctrl+C 하면 목표의 몇 %인지 알려 주고 기준 이상이면 소리 알림',
+  ['v0.5', '2026-12-17', ['버전 번호를 v0.5로 정리 (예전 v8 = v0.3, v9 = v0.4)', '이름 옆에 「업데이트 내역 보기」 버튼 추가', '빌드 목표 장비: poe.ninja 캐릭터 링크를 넣으면 부위별 목표로 저장, 템을 Ctrl+C 하면 목표의 몇 %인지 알려 주고 기준 이상이면 소리 알림',
     '착용 장비 한번에 저장: 내 poe.ninja 링크로 전 부위 저장, 또는 연속 저장 모드(Ctrl+C만 차례로)',
     '자동 업데이트: 새 버전이 있으면 화면 맨 위에 알림, [업데이트]만 누르면 바꾸고 다시 켬',
     '업데이트 내역 보기 (이 창)']],
-  ['v9', '2026-12-16', ['이름 사전을 1.0 공식 거래소 목록으로 갱신 (고유 69개, 아이템 404개 추가, 예: 초록엄니)',
+  ['v0.4', '2026-12-16', ['이름 사전을 1.0 공식 거래소 목록으로 갱신 (고유 69개, 아이템 404개 추가, 예: 초록엄니)',
     '금테·원죄처럼 두 글자 고유도 고유로 읽음', '사전에 없는 새 고유는 같은 베이스 시세로 이름을 (추정)해서 보여 줌',
     '카카오 실시간 매물은 최근 1시간 안에 올라온 것만', '시세 글자를 쉽게: 1개 평균 시세 · 거래 규모 · 7일 전보다']],
-  ['v8', '', ['착용 장비와 비교 (바꾸기·유지 판정)', '카카오 거래소 로그인 연결과 실시간 최저 매물']]
+  ['v0.3', '', ['착용 장비와 비교 (바꾸기·유지 판정)', '카카오 거래소 로그인 연결과 실시간 최저 매물']]
 ];
 function drawChanges(){
   $('chgList').innerHTML = CHANGES.map(function(c){
@@ -1719,7 +1718,7 @@ function render(m, silent){
   });
   bindFix();
   if (liveKey) startLive(it, m.base, liveKey, silent); else { live.key = null; live.item = null; clearTimeout(live.timer); live.token++; }
-  document.title = it.ko + (main ? ' · ' + fmt(main.value) + ' ' + cur : '') + ' | POE2 시세 v11';
+  document.title = it.ko + (main ? ' · ' + fmt(main.value) + ' ' + cur : '') + ' | POE2 시세 v0.5';
   if (!silent && main) addHistory(it, m.base || main.baseType, main);
 }
 
@@ -1963,7 +1962,7 @@ $('quitBtn').addEventListener('click', function(){
     tokenLost = true; clearInterval(clip.timer); lwStop();
     document.body.innerHTML = '<section class="gate"><div class="gate-card" style="text-align:center"><h1>프로그램을 껐어요</h1>' +
       '<p class="lead" style="margin:0">다시 켜려면 바탕화면이나 시작 메뉴의 <b>POE2 시세 대시보드</b>를 실행하세요. 이 탭은 닫아도 돼요.</p></div></section>';
-    document.title = 'POE2 시세 판독기 v11 (꺼짐)';
+    document.title = 'POE2 시세 판독기 v0.5 (꺼짐)';
   });
 });
 var TEST_Q = JSON.stringify({ query: { status: { option: 'online' }, type: '신성한 오브' }, sort: { price: 'asc' } });

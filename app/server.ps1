@@ -5,7 +5,8 @@
 # -Hidden: 바탕화면 바로가기로 켤 때(검은 창 없이). 오류는 알림 창으로, 기록은 %LOCALAPPDATA%\POE2시세대시보드\logs 에 남깁니다.
 param([switch]$Hidden)
 $ErrorActionPreference = 'Stop'
-$appVer = 'v11'
+$appVer = 'v0.5'   # 화면에 보이는 버전
+$appBuild = 11      # 업데이트 비교용 정수(manifest.version = v<build>), 올리기만 할 것
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 function Fail([string]$msg) {
@@ -57,6 +58,7 @@ try { [IO.File]::WriteAllText($runFile, (@{ port = $port; pid = $PID; ver = $app
 
 $url = "http://localhost:$port/"
 $Host.UI.RawUI.WindowTitle = "POE2 시세 판독기 $appVer"
+try { Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\POE2시세대시보드' -Name DisplayVersion -Value $appVer -ErrorAction Stop } catch {}   # 앱 목록 버전 표시를 화면 버전과 맞춤
 Write-Host ''
 Write-Host "  POE2 시세 판독기 $appVer 가 켜졌어요: $url" -ForegroundColor Green
 Write-Host $(if ($Hidden) { '  창 없이 켜져 있어요. 끄려면 대시보드 오른쪽 위 [끄기]를 누르세요.' } else { '  이 창을 켜 둔 동안만 시세를 받아 와요. 끝나면 창을 닫거나 대시보드의 [끄기]를 누르세요.' })
@@ -277,14 +279,15 @@ function Upd-Manifest {
   if ((Ver-Num $m.version) -lt 0 -or -not $m.files) { throw '업데이트 정보 형식이 달라요' }
   return $m
 }
+function Upd-Label($m) { if ($m.label) { return [string]$m.label }; return [string]$m.version }
 function Upd-Check {
   $m = Upd-Manifest
-  $o = @{ ok = $true; current = $appVer; latest = [string]$m.version; newer = ((Ver-Num $m.version) -gt (Ver-Num $appVer)); notes = [string]$m.notes }
+  $o = @{ ok = $true; current = $appVer; latest = (Upd-Label $m); newer = ((Ver-Num $m.version) -gt $appBuild); notes = [string]$m.notes }
   return ($o | ConvertTo-Json -Compress)
 }
 function Upd-Apply {
   $m = Upd-Manifest
-  if ((Ver-Num $m.version) -le (Ver-Num $appVer)) { return (@{ ok = $false; error = 'latest' } | ConvertTo-Json -Compress) }
+  if ((Ver-Num $m.version) -le $appBuild) { return (@{ ok = $false; error = 'latest' } | ConvertTo-Json -Compress) }
   $stage = Join-Path $root '_update'
   if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
   New-Item -ItemType Directory -Force -Path $stage | Out-Null
@@ -307,9 +310,9 @@ function Upd-Apply {
   foreach ($n in $names) { $cur = Join-Path $root $n; if (Test-Path -LiteralPath $cur) { Copy-Item -LiteralPath $cur -Destination (Join-Path $bak $n) -Force } }
   foreach ($n in $names) { Copy-Item -LiteralPath (Join-Path $stage $n) -Destination (Join-Path $root $n) -Force }
   Remove-Item -LiteralPath $stage -Recurse -Force
-  try { Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\POE2시세대시보드' -Name DisplayVersion -Value ([string]$m.version) -ErrorAction Stop } catch {}   # 앱 목록의 버전 표시
-  Write-Host ("  [{0:HH:mm:ss}] {1} → {2} 업데이트 완료 (이전 파일: {3})" -f (Get-Date), $appVer, $m.version, $bak) -ForegroundColor Green
-  return (@{ ok = $true; latest = [string]$m.version } | ConvertTo-Json -Compress)
+  try { Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\POE2시세대시보드' -Name DisplayVersion -Value (Upd-Label $m) -ErrorAction Stop } catch {}   # 앱 목록의 버전 표시
+  Write-Host ("  [{0:HH:mm:ss}] {1} → {2} 업데이트 완료 (이전 파일: {3})" -f (Get-Date), $appVer, (Upd-Label $m), $bak) -ForegroundColor Green
+  return (@{ ok = $true; latest = (Upd-Label $m) } | ConvertTo-Json -Compress)
 }
 function Upd-Restart {
   $sp = (Join-Path $root 'server.ps1').Replace("'", "''")
