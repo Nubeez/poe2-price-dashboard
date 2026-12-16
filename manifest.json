@@ -1,13 +1,13 @@
 {
  "version": "v11",
  "date": "2026-12-17",
- "notes": "- 자동 업데이트 시험 버전",
+ "notes": "- 「업데이트 내역 보기」 버튼 추가\n- 자동 업데이트 시험 버전",
  "files": [
   {
    "name": "poe2-price.html",
    "path": "app/poe2-price.html",
-   "sha256": "79378d18b90a6565ffd21f789650a32dd031853eefe8db58776bdf70777539d3",
-   "size": 467517
+   "sha256": "49e653fd7cb3f8e9a3513304f16efbef8d4b313652c4febe5c379c85f2178164",
+   "size": 468078
   },
   {
    "name": "server.ps1",
