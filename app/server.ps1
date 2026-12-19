@@ -5,8 +5,8 @@
 # -Hidden: 바탕화면 바로가기로 켤 때(검은 창 없이). 오류는 알림 창으로, 기록은 %LOCALAPPDATA%\POE2시세대시보드\logs 에 남깁니다.
 param([switch]$Hidden, [int]$ReloadFrom = 0)   # -ReloadFrom: 자동 업데이트로 다시 켤 때 이전 포트. 같은 포트면 기존 화면이 스스로 새로고침하므로 새 창을 안 엶
 $ErrorActionPreference = 'Stop'
-$appVer = 'v0.80'   # 화면에 보이는 버전
-$appBuild = 23      # 업데이트 비교용 정수(manifest.version = v<build>), 올리기만 할 것
+$appVer = 'v0.81'   # 화면에 보이는 버전
+$appBuild = 24      # 업데이트 비교용 정수(manifest.version = v<build>), 올리기만 할 것
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 # v0.80 거래소 속도: POST 할 때 '100-continue' 답을 0.35초 기다리던 것과 작은 패킷 묶어 보내기(Nagle)를 끔
 [Net.ServicePointManager]::Expect100Continue = $false
@@ -214,7 +214,7 @@ function Apply-RateHeaders($h, [int]$code) {
       $max = [int]$a[0]; $period = [int]$a[1]; $cur = [int]$b[0]; $restricted = [int]$b[2]
       $until = $null
       if ($restricted -gt 0) { $until = $now.AddSeconds($restricted) }
-      elseif ($cur -ge ($max - 1)) { $until = $now.AddSeconds($period) }   # 한도 직전이면 그 구간이 끝날 때까지 쉼
+      elseif ($cur -ge $max) { $until = $now.AddSeconds($period) }   # 한도에 닿았으면 그 구간이 끝날 때까지 쉼 (v0.81: 한 번 더 쓸 수 있을 때 미리 멈추던 것 고침)
       if ($until -and $until -gt $trade.blockedUntil) { $trade.blockedUntil = $until }
     }
   }
@@ -384,14 +384,30 @@ function Ninja-Character([string]$kind, [string]$lg, [string]$ac, [string]$nm) {
   } finally { $wc.Dispose() }
 }
 
+# v0.81: 한도 때문에 10초 이하로 쉬어야 하면 오류를 띄우지 않고 기다렸다가 이어서 검색함.
+# 기다리는 동안 새 아이템을 복사하면 이 검색은 그만둠(한도를 아끼려고). 더 길게 쉬어야 하면 지금처럼 '잠시 쉬는 중'을 알림.
+$rateStale = $false
+function Wait-Rate {
+  $script:rateStale = $false
+  $left = ($trade.blockedUntil - (Get-Date)).TotalSeconds
+  if ($left -le 0) { return $true }
+  if ($left -gt 10) { return $false }
+  $seq0 = $script:clipSeq
+  while ((Get-Date) -lt $trade.blockedUntil) {
+    Poll-Clip
+    if ($script:clipSeq -ne $seq0) { $script:rateStale = $true; return $false }
+    Start-Sleep -Milliseconds 50
+  }
+  return $true
+}
 function Trade-Search([string]$league, [string]$q, [bool]$fetchListings, $sessIn) {
   $sess = $(if ($sessIn) { $sessIn } else { Load-Session })
   if (-not $sess -or -not $sess.cookie) { return (Err-Json 'nosession') }
   $key = $league + '|' + $q + '|' + $fetchListings
   $hit = $(if ($sessIn) { $null } else { $trade.cache[$key] })   # 로그인 확인은 항상 새로 물어봄
   if ($hit -and ((Get-Date) - $hit.t).TotalSeconds -lt 60) { return $hit.json }   # 같은 검색은 60초 동안 다시 쓰기
-  if ((Get-Date) -lt $trade.blockedUntil) { return (Err-Json 'rate') }
   $swAll = [Diagnostics.Stopwatch]::StartNew(); $msS = 0; $msF = 0
+  if (-not (Wait-Rate)) { if ($script:rateStale) { return '{"ok":false,"error":"stale"}' }; return (Err-Json 'rate') }
   $r = Trade-Call 'POST' ($tradeBase + 'search/poe2/' + [Uri]::EscapeDataString($league)) $q $sess
   $msS = $script:lastNetMs
   $e = Trade-Error $r
@@ -400,7 +416,7 @@ function Trade-Search([string]$league, [string]$q, [bool]$fetchListings, $sessIn
   $ids = @($sr.result | Select-Object -First 10)
   $listings = @()
   if ($fetchListings -and $ids.Count -gt 0) {
-    if ((Get-Date) -lt $trade.blockedUntil) { return (Err-Json 'rate') }
+    if (-not (Wait-Rate)) { if ($script:rateStale) { return '{"ok":false,"error":"stale"}' }; return (Err-Json 'rate') }
     $f = Trade-Call 'GET' ($tradeBase + 'fetch/' + ($ids -join ',') + '?query=' + $sr.id + '&realm=poe2') $null $sess
     $msF = $script:lastNetMs
     $e = Trade-Error $f
