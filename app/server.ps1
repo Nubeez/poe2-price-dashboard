@@ -5,12 +5,14 @@
 # -Hidden: 바탕화면 바로가기로 켤 때(검은 창 없이). 오류는 알림 창으로, 기록은 %LOCALAPPDATA%\POE2시세대시보드\logs 에 남깁니다.
 param([switch]$Hidden, [int]$ReloadFrom = 0)   # -ReloadFrom: 자동 업데이트로 다시 켤 때 이전 포트. 같은 포트면 기존 화면이 스스로 새로고침하므로 새 창을 안 엶
 $ErrorActionPreference = 'Stop'
-$appVer = 'v0.81'   # 화면에 보이는 버전
-$appBuild = 24      # 업데이트 비교용 정수(manifest.version = v<build>), 올리기만 할 것
+$appVer = 'v0.82'   # 화면에 보이는 버전
+$appBuild = 25      # 업데이트 비교용 정수(manifest.version = v<build>), 올리기만 할 것
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 # v0.80 거래소 속도: POST 할 때 '100-continue' 답을 0.35초 기다리던 것과 작은 패킷 묶어 보내기(Nagle)를 끔
 [Net.ServicePointManager]::Expect100Continue = $false
 [Net.ServicePointManager]::UseNagleAlgorithm = $false
+# v0.82: 카카오와 맺은 연결을 10분 동안 닫지 않고 다시 씀 (매번 새로 연결하는 0.2~0.5초 아낌)
+[Net.ServicePointManager]::MaxServicePointIdleTime = 600000
 # 프록시를 따로 쓰지 않는 PC면 프록시 자동 찾기(WPAD, 처음 요청이 1~2초 늦어질 수 있음)를 건너뜀
 $noProxy = $false
 try { $inet = Get-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings' -ErrorAction Stop; if ([int]$inet.ProxyEnable -ne 1 -and -not $inet.AutoConfigURL) { $noProxy = $true } } catch {}
@@ -235,6 +237,8 @@ function Trade-Call([string]$method, [string]$url, [string]$body, $sess) {
   $req = [System.Net.HttpWebRequest]::Create($url)
   $req.Method = $method; $req.Timeout = 15000; $req.AllowAutoRedirect = $false
   if ($noProxy) { $req.Proxy = $null }
+  $req.KeepAlive = $true
+  try { $req.ServicePoint.SetTcpKeepAlive($true, 30000, 5000) } catch {}
   $sw = [Diagnostics.Stopwatch]::StartNew()
   $req.UserAgent = $(if ($sess.ua) { $sess.ua } else { 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' })
   $req.Accept = 'application/json'
@@ -411,7 +415,8 @@ function Trade-Search([string]$league, [string]$q, [bool]$fetchListings, $sessIn
   $r = Trade-Call 'POST' ($tradeBase + 'search/poe2/' + [Uri]::EscapeDataString($league)) $q $sess
   $msS = $script:lastNetMs
   $e = Trade-Error $r
-  if ($e) { $m = $null; try { $m = ($r.text | ConvertFrom-Json).error.message } catch {}; return (Err-Json $e $m) }
+  if ($e) { if ($e -eq 'auth') { $script:kakaoOk = $false }; $m = $null; try { $m = ($r.text | ConvertFrom-Json).error.message } catch {}; return (Err-Json $e $m) }
+  $script:kakaoOk = $true
   $sr = $r.text | ConvertFrom-Json
   $ids = @($sr.result | Select-Object -First 10)
   $listings = @()
@@ -842,6 +847,34 @@ function Poll-Clip {
 }
 $clipReady = $true
 
+# v0.82: 대시보드가 열려 있고 카카오 로그인이 살아 있으면, 45초 넘게 거래소를 안 쓴 동안 카카오 첫 화면 주소에
+# 머리말만 묻는 가벼운 요청(HEAD)을 보내 연결을 데워 둠. 거래소 API가 아니라 요청 한도와 상관없고, 로그인 값도 안 보냄.
+$kakaoOk = $false
+$warm = @{ last = [datetime]::MinValue; task = $null }
+function Warm-Kakao {
+  if ($warm.task) {
+    if (-not $warm.task.IsCompleted) { return }
+    try { if ($warm.task.IsFaulted) { $er = $warm.task.Exception.InnerException; if ($er -and $er.Response) { $er.Response.Close() } } else { $warm.task.Result.Close() } } catch {}
+    $warm.task = $null
+  }
+  if (-not $script:kakaoOk -or -not $script:pageSeen) { return }
+  $now = Get-Date
+  if (($now - $script:lastActive).TotalMinutes -gt 10) { return }
+  $lastUse = $warm.last
+  if ($trade.lastSearch -gt $lastUse) { $lastUse = $trade.lastSearch }
+  if ($trade.lastFetch -gt $lastUse) { $lastUse = $trade.lastFetch }
+  if (($now - $lastUse).TotalSeconds -lt 45) { return }
+  $warm.last = $now
+  try {
+    $wr = [System.Net.HttpWebRequest]::Create('https://poe.kakaogames.com/favicon.ico')
+    $wr.Method = 'HEAD'; $wr.Timeout = 10000; $wr.KeepAlive = $true; $wr.AllowAutoRedirect = $false
+    $wr.UserAgent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'
+    if ($noProxy) { $wr.Proxy = $null }
+    try { $wr.ServicePoint.SetTcpKeepAlive($true, 30000, 5000) } catch {}
+    $warm.task = $wr.GetResponseAsync()
+  } catch { $warm.task = $null }
+}
+
 $quitNow = $false; $lastActive = Get-Date
 $idleHours = 2   # 창 없이 켜졌을 때, 대시보드 화면도 Ctrl+C 도 2시간 동안 없으면 저절로 꺼짐 (브라우저를 닫고 잊었을 때 대비)
 try {
@@ -858,6 +891,7 @@ try {
         Write-Host '  로그인 창을 15분 동안 끝내지 않아 닫았어요.' -ForegroundColor Yellow
       }
       Poll-Clip
+      Warm-Kakao
     }
     $ctx = $pending.Result
     try {

@@ -1,19 +1,19 @@
 {
- "version": "v24",
+ "version": "v25",
  "date": "2026-12-19",
- "notes": "- 거래소 요청 한도를 끝까지 쓰고, 짧은 대기는 알림 없이 기다렸다가 이어서 보여 줌\n- 희귀 템 검색 최대 2번으로 줄임",
+ "notes": "- 카카오 거래소 연결을 이어 둬서 매물을 받을 때마다 새로 연결하던 시간을 아낌",
  "files": [
   {
    "name": "poe2-price.html",
    "path": "app/poe2-price.html",
-   "sha256": "d533d0b2846238b7d30bb3df9c86c1c5e06d4e8456b6792bf624488365a38693",
-   "size": 501878
+   "sha256": "10b14ffdd66339978c769e0ddf7ddd566dd85962efbdc210859d0cbf0d67914f",
+   "size": 502051
   },
   {
    "name": "server.ps1",
    "path": "app/server.ps1",
-   "sha256": "7068178a0373f3ab91fd9881f4cb8dec282346eb707cb1486702087c052e465c",
-   "size": 63027
+   "sha256": "d309c8c46cea436cfc151d88728003c965fc800755d1c8011922148b56dfac44",
+   "size": 64927
   },
   {
    "name": "stop.ps1",
@@ -24,8 +24,8 @@
   {
    "name": "사용법.txt",
    "path": "app/usage.txt",
-   "sha256": "c1c887ccb515b5289efcd64555cf55a03491c878deda937adc34d534bce58511",
-   "size": 18043
+   "sha256": "57acce65681eb338eec0a3a660dd6ebb8764f84c20ad37daff8ca2b417478626",
+   "size": 18444
   },
   {
    "name": "app.ico",
@@ -34,5 +34,5 @@
    "size": 19272
   }
  ],
- "label": "v0.81"
+ "label": "v0.82"
 }
