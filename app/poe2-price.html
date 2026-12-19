@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>POE2 시세 판독기 v0.78</title>
+<title>POE2 시세 판독기 v0.79</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://cdn.jsdelivr.net; font-src https://cdn.jsdelivr.net; img-src https: data:; media-src data:; connect-src 'self' https://poe.ninja; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css" integrity="sha384-uR1wgObmx89ZQ4VVXHdzjbDJZ1PvBK01K+E3GebmaBKdZ87qRJvBWPoPbzWeEd5T" crossorigin="anonymous">
@@ -315,7 +315,7 @@ body.tgt-flash .tgt{animation:tflash 1.2s ease-out 2}
 </head>
 <body>
 <header class="bar">
-  <div class="brand"><svg class="i" viewBox="0 0 24 24" style="color:var(--accent)"><path d="M12 2 4 7v10l8 5 8-5V7z"/><path d="m12 7 4 2.5v5L12 17l-4-2.5v-5z"/></svg>POE2 시세 판독기<span class="ver" id="verLbl">v0.78</span><button class="chgbtn" id="chgBtn" type="button">업데이트 내역 보기</button></div>
+  <div class="brand"><svg class="i" viewBox="0 0 24 24" style="color:var(--accent)"><path d="M12 2 4 7v10l8 5 8-5V7z"/><path d="m12 7 4 2.5v5L12 17l-4-2.5v-5z"/></svg>POE2 시세 판독기<span class="ver" id="verLbl">v0.79</span><button class="chgbtn" id="chgBtn" type="button">업데이트 내역 보기</button></div>
   <label class="field">리그 <select id="league" aria-label="리그 선택"><option>불러오는 중…</option></select></label>
   <span class="clipchip" id="clipchip" title="게임에서 Ctrl+C로 복사한 아이템을 자동으로 받아요">Ctrl+C 자동 받기</span>
   <button class="btn conn" id="connBtn" type="button"><span class="dot" id="connDot"></span><span id="connLabel">카카오 로그인 연결</span></button>
@@ -1847,6 +1847,7 @@ drawTgt();
 
 /* ---------- 업데이트 내역 ([업데이트 내역 보기] 버튼) ---------- */
 var CHANGES = [
+  ['v0.79', '2026-12-19', ['Ctrl+C 하면 기다리지 않고 바로 떠요. 게임 중에 대시보드가 뒤에 가려져 있어도 늦어지지 않아요', '카카오 실시간 매물 검색도 바로 시작해요 (연달아 복사하면 마지막 것만 검색)']],
   ['v0.78', '2026-12-17', ['희귀·마법 템: 옵션이 비슷한 매물을 카카오 거래소에서 찾아 최저가 표시 (같은 베이스 + 옵션 수치 80% 이상, 무기는 DPS 80% 이상, 없으면 조건을 줄여 다시 찾음)', '한글·영어 템 모두 지원 (거래소 옵션 목록은 하루 한 번 받아 둠)']],
   ['v0.77', '2026-12-17', ['Path of Building 코드를 받으면 「코드를 인식했어요」 팝업이 떠서 바로 목표/착용으로 저장', '이름 후보 칸에 뜨던 영어 내부 항목([DNT] 등) 숨김']],
   ['v0.76', '2026-12-17', ['poe.ninja 등에서 복사한 영어 아이템 글자도 한글 이름으로 바꿔 시세를 찾음 (고유·베이스·화폐, 마법 템은 이름 안 베이스)', '영어 아이템도 목표 대비 % 판정 (Item Class 줄이 없어도 베이스로 부위 판단)']],
@@ -2023,7 +2024,7 @@ function render(m, silent){
   });
   bindFix();
   if (liveKey) startLive(it, m.base, liveKey, silent); else { live.key = null; live.item = null; clearTimeout(live.timer); live.token++; }
-  document.title = it.ko + (main ? ' · ' + fmt(main.value) + ' ' + cur : '') + ' | POE2 시세 v0.78';
+  document.title = it.ko + (main ? ' · ' + fmt(main.value) + ' ' + cur : '') + ' | POE2 시세 v0.79';
   if (!silent && main) addHistory(it, m.base || main.baseType, main);
 }
 
@@ -2089,7 +2090,10 @@ function startLive(it, base, key, silent){
   live.loading = true; slot.innerHTML = liveHtml(); bindLive();
   clearTimeout(live.timer);
   var my = ++live.token;
-  live.timer = setTimeout(function(){ runLive(my, key, it, base); }, 450);   // 연속 Ctrl+C는 마지막 것만
+  // 바로 검색 (v0.79). 0.6초 안에 연달아 Ctrl+C 하면 그 사이 것은 건너뛰고 마지막 것만 검색
+  var gap = 600 - (Date.now() - (live.lastStart || 0));
+  if (gap <= 0) { live.lastStart = Date.now(); runLive(my, key, it, base); }
+  else live.timer = setTimeout(function(){ if (my === live.token) { live.lastStart = Date.now(); runLive(my, key, it, base); } }, gap);
 }
 function runLive(my, key, it, base){
   tradeApi('POST', 'search', { league: state.league, q: tradeQuery(it, base, live.relaxed) }).then(function(j){
@@ -2304,7 +2308,7 @@ $('quitBtn').addEventListener('click', function(){
     tokenLost = true; clearInterval(clip.timer); lwStop();
     document.body.innerHTML = '<section class="gate"><div class="gate-card" style="text-align:center"><h1>프로그램을 껐어요</h1>' +
       '<p class="lead" style="margin:0">다시 켜려면 바탕화면이나 시작 메뉴의 <b>POE2 시세 대시보드</b>를 실행하세요. 이 탭은 닫아도 돼요.</p></div></section>';
-    document.title = 'POE2 시세 판독기 v0.78 (꺼짐)';
+    document.title = 'POE2 시세 판독기 v0.79 (꺼짐)';
   });
 });
 var TEST_Q = JSON.stringify({ query: { status: { option: 'online' }, type: '신성한 오브' }, sort: { price: 'asc' } });
@@ -2426,20 +2430,31 @@ setInterval(function(){
 }, 60 * 1000);
 
 /* ---------- 게임 Ctrl+C 자동 받기 (실행 창이 클립보드를 대신 봐 줌) ---------- */
-var clip = { on: false, seq: -1, timer: null, fails: 0 };
+/* v0.79: 롱 폴링. 서버가 새 Ctrl+C 가 생길 때까지 답을 미뤘다가 생기는 즉시 답함.
+   (예전엔 0.7초마다 물어봤는데, 게임 중이라 대시보드가 뒤에 있으면 브라우저가 타이머를 1초~1분까지 늦춰서 느렸음.
+    네트워크 응답은 뒤에 있어도 늦춰지지 않음) */
+var clip = { on: false, seq: -1, timer: null, fails: 0, busy: false };
 function pollClip(){
-  if (tokenLost) return;
-  fetch('/api/clip?since=' + Math.max(clip.seq, 0), { cache: 'no-store', headers: apiHeaders() }).then(function(r){ if (r.status === 403) { onTokenLost(); return Promise.reject(); } return r.ok ? r.json() : Promise.reject(); }).then(function(j){
-    clip.fails = 0;
+  if (tokenLost || clip.busy) return;
+  clip.busy = true;
+  var ctl = typeof AbortController === 'function' ? new AbortController() : null;
+  var guard = setTimeout(function(){ if (ctl) ctl.abort(); }, 30000);   // 서버는 20초 안에 답함
+  var first = clip.seq < 0, t0 = Date.now();
+  fetch('/api/clip?wait=1&since=' + clip.seq, { cache: 'no-store', headers: apiHeaders(), signal: ctl ? ctl.signal : undefined }).then(function(r){ if (r.status === 403) { onTokenLost(); return Promise.reject(); } return r.ok ? r.json() : Promise.reject(); }).then(function(j){
+    clearTimeout(guard); clip.busy = false; clip.fails = 0;
     if (!clip.on) { clip.on = true; $('clipchip').classList.add('on'); if (!state.last && !state.lastLines) renderEmpty(); }
-    if (clip.seq < 0) { clip.seq = j.seq; return; }          // 처음엔 기준만 잡기 (새로고침해도 예전 복사 다시 안 띄움)
-    if (j.seq > clip.seq) { clip.seq = j.seq; if (j.text) handleText(j.text); }
+    if (first || clip.seq < 0 || j.seq < clip.seq) clip.seq = j.seq;   // 처음(또는 실행기가 새로 켜졌을 때)엔 기준만 잡기 (예전 복사 다시 안 띄움)
+    else if (j.seq > clip.seq) { clip.seq = j.seq; if (j.text) handleText(j.text); }
+    else if (Date.now() - t0 < 250) { clearTimeout(clip.timer); clip.timer = setTimeout(pollClip, 300); return; }   // 실행기가 기다려 주지 않으면 너무 자주 묻지 않게
+    pollClip();                                                          // 바로 다음 복사를 기다림
   }).catch(function(){
+    clearTimeout(guard); clip.busy = false;
     if (++clip.fails >= 3 && clip.on) { clip.on = false; $('clipchip').classList.remove('on'); }
+    clearTimeout(clip.timer); clip.timer = setTimeout(pollClip, Math.min(5000, 400 * clip.fails));
   });
 }
 if (viaLocal) {
-  pollClip(); clip.timer = setInterval(pollClip, 700);
+  pollClip(); setInterval(function(){ if (!clip.busy) pollClip(); }, 3000);   // 혹시 끊겼을 때 다시 잇기
   // 게임에서 돌아왔을 때 바로 확인 (숨은 탭은 브라우저가 타이머를 늦춤)
   document.addEventListener('visibilitychange', function(){ if (!document.hidden) pollClip(); });
   window.addEventListener('focus', pollClip);

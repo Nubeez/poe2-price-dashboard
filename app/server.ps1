@@ -5,8 +5,8 @@
 # -Hidden: 바탕화면 바로가기로 켤 때(검은 창 없이). 오류는 알림 창으로, 기록은 %LOCALAPPDATA%\POE2시세대시보드\logs 에 남깁니다.
 param([switch]$Hidden, [int]$ReloadFrom = 0)   # -ReloadFrom: 자동 업데이트로 다시 켤 때 이전 포트. 같은 포트면 기존 화면이 스스로 새로고침하므로 새 창을 안 엶
 $ErrorActionPreference = 'Stop'
-$appVer = 'v0.78'   # 화면에 보이는 버전
-$appBuild = 21      # 업데이트 비교용 정수(manifest.version = v<build>), 올리기만 할 것
+$appVer = 'v0.79'   # 화면에 보이는 버전
+$appBuild = 22      # 업데이트 비교용 정수(manifest.version = v<build>), 올리기만 할 것
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 function Fail([string]$msg) {
@@ -99,7 +99,7 @@ $memSess = $null
 $knownSecrets = @()
 $entConst = 'POE2-price-dashboard/kakao-session/v2'
 $tradeBase = 'https://poe.kakaogames.com/api/trade2/'
-$trade = @{ blockedUntil = [datetime]::MinValue; lastCall = [datetime]::MinValue; cache = @{} }
+$trade = @{ blockedUntil = [datetime]::MinValue; lastSearch = [datetime]::MinValue; lastFetch = [datetime]::MinValue; cache = @{} }
 
 # 쿠키 값이 글자에 섞여 있으면 **** 로 가리기 (오류 메시지·검은 창 출력용)
 function Mask([string]$s) {
@@ -219,8 +219,13 @@ function Apply-RateHeaders($h, [int]$code) {
 }
 
 function Trade-Call([string]$method, [string]$url, [string]$body, $sess) {
-  $wait = ($trade.lastCall.AddMilliseconds(1500) - (Get-Date)).TotalMilliseconds   # 거래소 호출 사이 최소 1.5초
-  if ($wait -gt 0) { Start-Sleep -Milliseconds ([int]$wait) }
+  # 거래소 검색끼리는 1.5초 이상, 매물 받기(fetch)끼리는 0.25초 이상 띄움. 거래소가 알려 주는 한도는 따로 지킴(Apply-RateHeaders).
+  # 기다리는 동안에도 Ctrl+C 는 계속 받아서 화면에 넘김 (v0.79)
+  $isFetch = $url.Contains('/fetch/')
+  $prev = $(if ($isFetch) { $trade.lastFetch } else { $trade.lastSearch })
+  $until = $prev.AddMilliseconds($(if ($isFetch) { 250 } else { 1500 }))
+  while ((Get-Date) -lt $until) { Poll-Clip; Start-Sleep -Milliseconds 40 }
+  Poll-Clip
   $req = [System.Net.HttpWebRequest]::Create($url)
   $req.Method = $method; $req.Timeout = 15000; $req.AllowAutoRedirect = $false
   $req.UserAgent = $(if ($sess.ua) { $sess.ua } else { 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' })
@@ -235,14 +240,14 @@ function Trade-Call([string]$method, [string]$url, [string]$body, $sess) {
     $req.ContentType = 'application/json'; $req.ContentLength = $bytes.Length
     $rs = $req.GetRequestStream(); $rs.Write($bytes, 0, $bytes.Length); $rs.Close()
   }
-  $trade.lastCall = Get-Date
+  if ($isFetch) { $trade.lastFetch = Get-Date } else { $trade.lastSearch = Get-Date }
   try { $resp = $req.GetResponse() } catch [System.Net.WebException] { $resp = $_.Exception.Response; if (-not $resp) { throw } }
   try {
     $code = [int]$resp.StatusCode
     $sr = New-Object IO.StreamReader($resp.GetResponseStream(), [Text.Encoding]::UTF8); $text = $sr.ReadToEnd(); $sr.Close()
     Apply-RateHeaders $resp.Headers $code
     return @{ code = $code; text = $text; ctype = [string]$resp.ContentType; location = [string]$resp.Headers['Location']; cf = ([string]$resp.Headers['cf-mitigated'] -eq 'challenge') }
-  } finally { $resp.Close() }
+  } finally { $resp.Close(); Poll-Clip }
 }
 
 # 응답 → 오류 종류 (auth: 로그인 풀림 / blocked: 보안 확인 화면 / rate: 요청 제한 / upstream: 기타)
@@ -753,12 +758,66 @@ $lastClip = Norm-Clip (Read-Clip)   # 켜기 전에 복사돼 있던 내용은 �
 $lastWin = $(if ($winSeq) { & $winSeq } else { 0 })
 Write-Host ("  클립보드 감시: {0}" -f $(if ($winSeq) { '켜짐 (복사 번호 방식)' } else { '켜짐 (글자 비교 방식)' })) -ForegroundColor DarkGray
 
+# Ctrl+C 감시 (v0.79): 50ms마다 복사 번호를 보고, 새 아이템이면 기다리던 대시보드 요청(롱 폴링)에 바로 답함.
+$clipWait = New-Object System.Collections.ArrayList   # 대시보드가 '새 복사 있으면 바로 알려 줘' 하고 걸어 둔 요청들
+$clipTick = 0
+function Answer-Clip($w) {
+  $obj = @{ seq = $script:clipSeq }
+  if ($script:clipSeq -gt $w.since) { $obj.text = $script:clipText }
+  try { Send $w.ctx 200 'application/json; charset=utf-8' $utf8.GetBytes(($obj | ConvertTo-Json -Compress)) } catch { try { $w.ctx.Response.Abort() } catch {} }
+}
+function Flush-ClipWait([bool]$all) {
+  if ($clipWait.Count -eq 0) { return }
+  $now = Get-Date
+  foreach ($w in @($clipWait)) {
+    if ($all -or $script:clipSeq -gt $w.since -or ($now - $w.t).TotalSeconds -ge 20) { $clipWait.Remove($w); Answer-Clip $w }
+  }
+}
+function Poll-Clip {
+  if (-not $script:clipReady) { return }
+  $changed = $false
+  if ($winSeq) { $ws = & $winSeq; if ($ws -ne $script:lastWin) { $script:lastWin = $ws; $changed = $true } }
+  else { $script:clipTick++; if (($script:clipTick % 6) -ne 0) { Flush-ClipWait $false; return } }   # 번호를 못 쓰면 0.3초마다 글자 비교
+  if ($changed -or -not $winSeq) {
+    $c = Norm-Clip (Read-Clip)
+    if ($changed -or $c -ne $script:lastClip) {
+      if ($changed -and -not $c) { Start-Sleep -Milliseconds 40; $c = Norm-Clip (Read-Clip) }   # 게임이 아직 쓰는 중이면 잠깐 뒤 다시
+      $script:lastClip = $c
+      $kind = Clip-Kind $c
+      $ts = '{0:HH:mm:ss}' -f (Get-Date)
+      if ($kind -eq 'item' -and $c -eq $script:clipText -and ((Get-Date) - $script:clipAt).TotalMilliseconds -lt 1500) {
+        # 게임이 한 번 복사할 때 번호가 여러 번 오르는 경우: 같은 글자를 두 번 보내지 않음
+      } elseif ($kind -eq 'item') {
+        $script:clipSeq++; $script:clipText = $c; $script:clipAt = Get-Date; $script:lastActive = Get-Date
+        Flush-ClipWait $false   # 화면에 먼저 넘기고 나서 기록
+        $first = ($c -split "`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ -and $_ -notmatch '^((아이템\s*)?(종류|희귀도)|Item Class|Rarity)\s*[:：]' } | Select-Object -First 1)
+        Write-Host ("  [{0}] 아이템 복사 감지: {1}{2}" -f $ts, $first, $(if ($script:pageSeen) { '' } else { '  (대시보드 화면이 아직 연결 안 됨)' })) -ForegroundColor Cyan
+      } elseif ($kind -eq 'pob') {
+        $script:clipSeq++; $script:clipText = $c; $script:clipAt = Get-Date; $script:lastActive = Get-Date
+        Flush-ClipWait $false
+        Write-Host ("  [{0}] Path of Building 코드 복사 감지 ({1}글자)" -f $ts, $c.Length) -ForegroundColor Cyan
+      } elseif ($kind -eq 'near') {
+        $n = @($c -split "`n" | Where-Object { $_.Trim() }).Count
+        $f1 = Mask ((($c -split "`n")[0]).Trim()); if ($f1.Length -gt 40) { $f1 = $f1.Substring(0, 40) + '…' }
+        Write-Host ("  [{0}] 아이템 글자 같지만 판별 못 함 ({1}줄, 첫 줄: {2})" -f $ts, $n, $f1) -ForegroundColor Yellow
+      } elseif ($c) {
+        # 내용은 찍지 않음 (비밀번호·쿠키를 복사했을 수도 있어서)
+        Write-Host ("  [{0}] 일반 복사 감지 ({1}글자, {2}줄) - 아이템 글자가 아니라 무시" -f $ts, $c.Length, @($c -split "`n").Count) -ForegroundColor DarkGray
+      } else {
+        Write-Host ("  [{0}] 복사 감지, 글자 없음 (그림 등) - 무시" -f $ts) -ForegroundColor DarkGray
+      }
+    }
+  }
+  Flush-ClipWait $false
+}
+$clipReady = $true
+
 $quitNow = $false; $lastActive = Get-Date
 $idleHours = 2   # 창 없이 켜졌을 때, 대시보드 화면도 Ctrl+C 도 2시간 동안 없으면 저절로 꺼짐 (브라우저를 닫고 잊었을 때 대비)
 try {
   :main while ($listener.IsListening) {
     $pending = $listener.GetContextAsync()
-    while (-not $pending.AsyncWaitHandle.WaitOne(350)) {
+    while (-not $pending.AsyncWaitHandle.WaitOne(50)) {
       if ($Hidden -and ((Get-Date) - $lastActive).TotalHours -ge $idleHours -and $login.state -notin @('opening', 'waiting', 'checking')) {
         Write-Host ("  [{0:HH:mm:ss}] {1}시간 동안 대시보드 화면 연결이 없어 저절로 꺼요." -f (Get-Date), $idleHours)
         break main
@@ -768,36 +827,7 @@ try {
         Login-Close; $login.state = 'timeout'; [void](Remove-Profile)
         Write-Host '  로그인 창을 15분 동안 끝내지 않아 닫았어요.' -ForegroundColor Yellow
       }
-      $changed = $false
-      if ($winSeq) { $ws = & $winSeq; if ($ws -ne $lastWin) { $lastWin = $ws; $changed = $true } }
-      if ($changed -or -not $winSeq) {
-        $c = Norm-Clip (Read-Clip)
-        if ($changed -or $c -ne $lastClip) {
-          if ($changed -and -not $c) { Start-Sleep -Milliseconds 60; $c = Norm-Clip (Read-Clip) }   # 게임이 아직 쓰는 중이면 잠깐 뒤 다시
-          $lastClip = $c
-          $kind = Clip-Kind $c
-          $ts = '{0:HH:mm:ss}' -f (Get-Date)
-          if ($kind -eq 'item' -and $c -eq $clipText -and ((Get-Date) - $clipAt).TotalMilliseconds -lt 1500) {
-            # 게임이 한 번 복사할 때 번호가 여러 번 오르는 경우: 같은 글자를 두 번 보내지 않음
-          } elseif ($kind -eq 'item') {
-            $clipSeq++; $clipText = $c; $clipAt = Get-Date; $lastActive = Get-Date
-            $first = ($c -split "`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ -and $_ -notmatch '^((아이템\s*)?(종류|희귀도)|Item Class|Rarity)\s*[:：]' } | Select-Object -First 1)
-            Write-Host ("  [{0}] 아이템 복사 감지: {1}{2}" -f $ts, $first, $(if ($pageSeen) { '' } else { '  (대시보드 화면이 아직 연결 안 됨)' })) -ForegroundColor Cyan
-          } elseif ($kind -eq 'pob') {
-            $clipSeq++; $clipText = $c; $clipAt = Get-Date; $lastActive = Get-Date
-            Write-Host ("  [{0}] Path of Building 코드 복사 감지 ({1}글자)" -f $ts, $c.Length) -ForegroundColor Cyan
-          } elseif ($kind -eq 'near') {
-            $n = @($c -split "`n" | Where-Object { $_.Trim() }).Count
-            $f1 = Mask ((($c -split "`n")[0]).Trim()); if ($f1.Length -gt 40) { $f1 = $f1.Substring(0, 40) + '…' }
-            Write-Host ("  [{0}] 아이템 글자 같지만 판별 못 함 ({1}줄, 첫 줄: {2})" -f $ts, $n, $f1) -ForegroundColor Yellow
-          } elseif ($c) {
-            # 내용은 찍지 않음 (비밀번호·쿠키를 복사했을 수도 있어서)
-            Write-Host ("  [{0}] 일반 복사 감지 ({1}글자, {2}줄) - 아이템 글자가 아니라 무시" -f $ts, $c.Length, @($c -split "`n").Count) -ForegroundColor DarkGray
-          } else {
-            Write-Host ("  [{0}] 복사 감지, 글자 없음 (그림 등) - 무시" -f $ts) -ForegroundColor DarkGray
-          }
-        }
-      }
+      Poll-Clip
     }
     $ctx = $pending.Result
     try {
@@ -816,9 +846,12 @@ try {
       elseif ($path -eq '/api/clip') {
         if (-not $pageSeen) { $pageSeen = $true; Write-Host ("  [{0:HH:mm:ss}] 대시보드 화면 연결됨 - 이제 게임에서 Ctrl+C 하면 떠요" -f (Get-Date)) -ForegroundColor Green }
         $since = 0; [void][int]::TryParse([string]$ctx.Request.QueryString['since'], [ref]$since)
-        $obj = @{ seq = $clipSeq }
-        if ($clipSeq -gt $since) { $obj.text = $clipText }
-        Send $ctx 200 'application/json; charset=utf-8' $utf8.GetBytes(($obj | ConvertTo-Json -Compress))
+        $w = @{ ctx = $ctx; since = $since; t = Get-Date }
+        if ($ctx.Request.QueryString['wait'] -eq '1' -and $since -ge 0 -and $clipSeq -le $since) {
+          # 새 복사가 생길 때까지(최대 20초) 답을 미뤘다가, 생기는 즉시 답함
+          while ($clipWait.Count -ge 4) { $o = $clipWait[0]; $clipWait.RemoveAt(0); Answer-Clip $o }
+          [void]$clipWait.Add($w)
+        } else { Answer-Clip $w }
       }
       elseif ($path.StartsWith('/api/trade/')) {
         $J = 'application/json; charset=utf-8'
@@ -931,6 +964,7 @@ try {
     if ($quitNow) { break main }
   }
 } finally {
+  try { Flush-ClipWait $true } catch {}
   try { Login-Close; [void](Remove-Profile) } catch {}
   $memSess = $null
   try { $listener.Stop(); $listener.Close() } catch {}
