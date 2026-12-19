@@ -5,8 +5,8 @@
 # -Hidden: 바탕화면 바로가기로 켤 때(검은 창 없이). 오류는 알림 창으로, 기록은 %LOCALAPPDATA%\POE2시세대시보드\logs 에 남깁니다.
 param([switch]$Hidden, [int]$ReloadFrom = 0)   # -ReloadFrom: 자동 업데이트로 다시 켤 때 이전 포트. 같은 포트면 기존 화면이 스스로 새로고침하므로 새 창을 안 엶
 $ErrorActionPreference = 'Stop'
-$appVer = 'v0.82'   # 화면에 보이는 버전
-$appBuild = 25      # 업데이트 비교용 정수(manifest.version = v<build>), 올리기만 할 것
+$appVer = 'v0.83'   # 화면에 보이는 버전
+$appBuild = 26      # 업데이트 비교용 정수(manifest.version = v<build>), 올리기만 할 것
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 # v0.80 거래소 속도: POST 할 때 '100-continue' 답을 0.35초 기다리던 것과 작은 패킷 묶어 보내기(Nagle)를 끔
 [Net.ServicePointManager]::Expect100Continue = $false
@@ -107,7 +107,7 @@ $memSess = $null
 $knownSecrets = @()
 $entConst = 'POE2-price-dashboard/kakao-session/v2'
 $tradeBase = 'https://poe.kakaogames.com/api/trade2/'
-$trade = @{ blockedUntil = [datetime]::MinValue; lastSearch = [datetime]::MinValue; lastFetch = [datetime]::MinValue; cache = @{} }
+$trade = @{ blockedUntil = [datetime]::MinValue; lowUntil = [datetime]::MinValue; lastSearch = [datetime]::MinValue; lastFetch = [datetime]::MinValue; cache = @{} }
 
 # 쿠키 값이 글자에 섞여 있으면 **** 로 가리기 (오류 메시지·검은 창 출력용)
 function Mask([string]$s) {
@@ -218,6 +218,8 @@ function Apply-RateHeaders($h, [int]$code) {
       if ($restricted -gt 0) { $until = $now.AddSeconds($restricted) }
       elseif ($cur -ge $max) { $until = $now.AddSeconds($period) }   # 한도에 닿았으면 그 구간이 끝날 때까지 쉼 (v0.81: 한 번 더 쓸 수 있을 때 미리 멈추던 것 고침)
       if ($until -and $until -gt $trade.blockedUntil) { $trade.blockedUntil = $until }
+      # v0.83: 남은 횟수가 2번 이하면 '비싼 옵션' 검색(뒤에서 도는 것)은 그 구간 동안 쉬어서 다음 Ctrl+C 몫을 남겨 둠
+      if ($cur -ge $max - 2) { $lu = $now.AddSeconds($period); if ($lu -gt $trade.lowUntil) { $trade.lowUntil = $lu } }
     }
   }
   if ($code -eq 429) {
@@ -404,14 +406,26 @@ function Wait-Rate {
   }
   return $true
 }
-function Trade-Search([string]$league, [string]$q, [bool]$fetchListings, $sessIn) {
+# v0.83: '비싼 옵션' 검색은 뒤에서 조용히 도는 것이라 양보함. 간격을 여기서 기다리다가 새 Ctrl+C 가 오거나
+# 요청 한도가 빠듯하면 바로 그만둠 (내 템 검색이 이것 때문에 늦어지지 않게)
+function Low-Ready([string]$kind, [int]$seq0) {
+  $prev = $(if ($kind -eq 'fetch') { $trade.lastFetch } else { $trade.lastSearch })
+  $until = $prev.AddMilliseconds($(if ($kind -eq 'fetch') { 250 } else { 1500 }))
+  while ((Get-Date) -lt $until) { Poll-Clip; if ($script:clipSeq -ne $seq0) { return $false }; Start-Sleep -Milliseconds 40 }
+  Poll-Clip
+  $now = Get-Date
+  return ($script:clipSeq -eq $seq0 -and $now -ge $trade.blockedUntil -and $now -ge $trade.lowUntil)
+}
+function Trade-Search([string]$league, [string]$q, [bool]$fetchListings, $sessIn, [bool]$low = $false) {
   $sess = $(if ($sessIn) { $sessIn } else { Load-Session })
   if (-not $sess -or -not $sess.cookie) { return (Err-Json 'nosession') }
-  $key = $league + '|' + $q + '|' + $fetchListings
+  $key = $league + '|' + $q + '|' + $fetchListings + '|' + $low
   $hit = $(if ($sessIn) { $null } else { $trade.cache[$key] })   # 로그인 확인은 항상 새로 물어봄
   if ($hit -and ((Get-Date) - $hit.t).TotalSeconds -lt 60) { return $hit.json }   # 같은 검색은 60초 동안 다시 쓰기
   $swAll = [Diagnostics.Stopwatch]::StartNew(); $msS = 0; $msF = 0
-  if (-not (Wait-Rate)) { if ($script:rateStale) { return '{"ok":false,"error":"stale"}' }; return (Err-Json 'rate') }
+  $seq0 = $script:clipSeq
+  if ($low) { if (-not (Low-Ready 'search' $seq0)) { return '{"ok":false,"error":"busy"}' } }
+  elseif (-not (Wait-Rate)) { if ($script:rateStale) { return '{"ok":false,"error":"stale"}' }; return (Err-Json 'rate') }
   $r = Trade-Call 'POST' ($tradeBase + 'search/poe2/' + [Uri]::EscapeDataString($league)) $q $sess
   $msS = $script:lastNetMs
   $e = Trade-Error $r
@@ -421,21 +435,34 @@ function Trade-Search([string]$league, [string]$q, [bool]$fetchListings, $sessIn
   $ids = @($sr.result | Select-Object -First 10)
   $listings = @()
   if ($fetchListings -and $ids.Count -gt 0) {
-    if (-not (Wait-Rate)) { if ($script:rateStale) { return '{"ok":false,"error":"stale"}' }; return (Err-Json 'rate') }
+    if ($low) { if (-not (Low-Ready 'fetch' $seq0)) { return '{"ok":false,"error":"busy"}' } }
+    elseif (-not (Wait-Rate)) { if ($script:rateStale) { return '{"ok":false,"error":"stale"}' }; return (Err-Json 'rate') }
     $f = Trade-Call 'GET' ($tradeBase + 'fetch/' + ($ids -join ',') + '?query=' + $sr.id + '&realm=poe2') $null $sess
     $msF = $script:lastNetMs
     $e = Trade-Error $f
     if ($e) { return (Err-Json $e) }
     foreach ($x in @(($f.text | ConvertFrom-Json).result)) {
       if (-not $x -or -not $x.listing) { continue }
-      $listings += @{ amount = $x.listing.price.amount; currency = [string]$x.listing.price.currency; account = [string]$x.listing.account.name
+      $one = @{ amount = $x.listing.price.amount; currency = [string]$x.listing.price.currency; account = [string]$x.listing.account.name
         indexed = [string]$x.listing.indexed; corrupted = [bool]$x.item.corrupted; ilvl = $x.item.ilvl }
+      if ($low) {   # v0.83: 비싼 매물의 옵션 글 (명시·분열·모독·제작 옵션만, 고정 옵션·룬은 뺌)
+        $mods = @()
+        foreach ($fld in @('explicitMods', 'fracturedMods', 'desecratedMods', 'craftedMods')) {
+          foreach ($s in @($x.item.$fld)) {
+            if (-not $s -or $mods.Count -ge 16) { continue }
+            $t = [string]$s; if ($t.Length -gt 200) { $t = $t.Substring(0, 200) }
+            $mods += $t
+          }
+        }
+        $one.mods = $mods
+      }
+      $listings += $one
     }
   }
   $msAll = [int]$swAll.ElapsedMilliseconds
   $json = (@{ ok = $true; total = $sr.total; id = [string]$sr.id; at = (Get-Date).ToString('o'); listings = $listings; ms = @{ search = $msS; fetch = $msF; all = $msAll } } | ConvertTo-Json -Depth 5 -Compress)
   if (-not $sessIn) { $trade.cache[$key] = @{ t = Get-Date; json = $json } }
-  Write-Host ("  [{0:HH:mm:ss}] 거래소 검색: {1}개 중 {2}개 받음 (검색 {3}ms, 매물 {4}ms, 대기 포함 전체 {5}ms)" -f (Get-Date), $sr.total, $listings.Count, $msS, $msF, $msAll)
+  Write-Host ("  [{0:HH:mm:ss}] 거래소 검색{6}: {1}개 중 {2}개 받음 (검색 {3}ms, 매물 {4}ms, 대기 포함 전체 {5}ms)" -f (Get-Date), $sr.total, $listings.Count, $msS, $msF, $msAll, $(if ($low) { '(비싼 옵션)' } else { '' }))
   return $json
 }
 # 재화 한글 이름: 카카오 거래소의 항목 목록(data/static)에서 id → 한글 이름만 뽑아 둠.
@@ -970,7 +997,7 @@ try {
           if ($league -notmatch '^[\w \-]{1,60}$' -or $q.Length -lt 2 -or $q.Length -gt 6000 -or -not $q.StartsWith('{')) { Send $ctx 400 $J $utf8.GetBytes('{"ok":false,"error":"bad"}'); continue }
           try { $null = $q | ConvertFrom-Json } catch { Send $ctx 400 $J $utf8.GetBytes('{"ok":false,"error":"bad"}'); continue }
           $out = $null
-          try { $out = Trade-Search $league $q (-not [bool]$b.countOnly) $null } catch { $out = Err-Json 'network' $_.Exception.Message }
+          try { $out = Trade-Search $league $q (-not [bool]$b.countOnly) $null ([bool]$b.mods) } catch { $out = Err-Json 'network' $_.Exception.Message }
           Send $ctx 200 $J $utf8.GetBytes($out)
         }
         else { Send $ctx 404 $J $utf8.GetBytes('{"error":"not found"}') }

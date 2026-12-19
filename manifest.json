@@ -1,19 +1,19 @@
 {
- "version": "v25",
+ "version": "v26",
  "date": "2026-12-19",
- "notes": "- 카카오 거래소 연결을 이어 둬서 매물을 받을 때마다 새로 연결하던 시간을 아낌",
+ "notes": "- 희귀·마법 템 시세 칸에 '이 베이스에서 비싸게 팔리는 옵션'을 따로 보여 줌 (맨 위는 지금처럼 내 옵션과 비슷한 매물)",
  "files": [
   {
    "name": "poe2-price.html",
    "path": "app/poe2-price.html",
-   "sha256": "10b14ffdd66339978c769e0ddf7ddd566dd85962efbdc210859d0cbf0d67914f",
-   "size": 502051
+   "sha256": "514cf1f289fba28ae5189d81d50c83ff7559458f7b6f5070660387024a918ca2",
+   "size": 509328
   },
   {
    "name": "server.ps1",
    "path": "app/server.ps1",
-   "sha256": "d309c8c46cea436cfc151d88728003c965fc800755d1c8011922148b56dfac44",
-   "size": 64927
+   "sha256": "ee14256dff7ae272c51e747d11a1f73e71c1f813fe406a69ea5a72d71f971dbf",
+   "size": 66810
   },
   {
    "name": "stop.ps1",
@@ -24,8 +24,8 @@
   {
    "name": "사용법.txt",
    "path": "app/usage.txt",
-   "sha256": "57acce65681eb338eec0a3a660dd6ebb8764f84c20ad37daff8ca2b417478626",
-   "size": 18444
+   "sha256": "b56d041f463fe2f36af162490360872100719299988970139c540ba04e6ac0ab",
+   "size": 19246
   },
   {
    "name": "app.ico",
@@ -34,5 +34,5 @@
    "size": 19272
   }
  ],
- "label": "v0.82"
+ "label": "v0.83"
 }
