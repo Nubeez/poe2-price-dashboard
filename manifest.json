@@ -1,19 +1,19 @@
 {
- "version": "v22",
+ "version": "v23",
  "date": "2026-12-19",
- "notes": "- Ctrl+C 하면 기다리지 않고 바로 떠요 (게임 중 대시보드가 가려져 있어도 늦어지지 않음)\n- 카카오 실시간 매물 검색도 바로 시작",
+ "notes": "- 카카오 거래소 매물 받기를 빠르게 (요청마다 0.35초 대기 없앰)\n- 매물 칸에 몇 초 걸렸는지 표시",
  "files": [
   {
    "name": "poe2-price.html",
    "path": "app/poe2-price.html",
-   "sha256": "3277829b7206baf0b00f7ff4088818941374a0def3fccf41286b3429c034a4aa",
-   "size": 500480
+   "sha256": "8517569f965b78a303d06c77f51afe319994da69acda1f3f66ea6d0b8bfb8a13",
+   "size": 501265
   },
   {
    "name": "server.ps1",
    "path": "app/server.ps1",
-   "sha256": "351e6e08f27a2fdc5acae8ca250daef10b70d7bf8575234535dfd74642224359",
-   "size": 61089
+   "sha256": "8df1df8b2a457ce033e208f5855807abba468adbd49621927544f7969842a9c3",
+   "size": 62147
   },
   {
    "name": "stop.ps1",
@@ -24,8 +24,8 @@
   {
    "name": "사용법.txt",
    "path": "app/usage.txt",
-   "sha256": "a485aa1b8905d749c3505e8110f452fc99f83bfa7713c7433e826bbd4d627d49",
-   "size": 17144
+   "sha256": "7d7a584792d78b1b183568f91f3204a14320b21c8db758088c7bdeac8d46a4fb",
+   "size": 17582
   },
   {
    "name": "app.ico",
@@ -34,5 +34,5 @@
    "size": 19272
   }
  ],
- "label": "v0.79"
+ "label": "v0.80"
 }

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>POE2 시세 판독기 v0.79</title>
+<title>POE2 시세 판독기 v0.80</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://cdn.jsdelivr.net; font-src https://cdn.jsdelivr.net; img-src https: data:; media-src data:; connect-src 'self' https://poe.ninja; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css" integrity="sha384-uR1wgObmx89ZQ4VVXHdzjbDJZ1PvBK01K+E3GebmaBKdZ87qRJvBWPoPbzWeEd5T" crossorigin="anonymous">
@@ -315,7 +315,7 @@ body.tgt-flash .tgt{animation:tflash 1.2s ease-out 2}
 </head>
 <body>
 <header class="bar">
-  <div class="brand"><svg class="i" viewBox="0 0 24 24" style="color:var(--accent)"><path d="M12 2 4 7v10l8 5 8-5V7z"/><path d="m12 7 4 2.5v5L12 17l-4-2.5v-5z"/></svg>POE2 시세 판독기<span class="ver" id="verLbl">v0.79</span><button class="chgbtn" id="chgBtn" type="button">업데이트 내역 보기</button></div>
+  <div class="brand"><svg class="i" viewBox="0 0 24 24" style="color:var(--accent)"><path d="M12 2 4 7v10l8 5 8-5V7z"/><path d="m12 7 4 2.5v5L12 17l-4-2.5v-5z"/></svg>POE2 시세 판독기<span class="ver" id="verLbl">v0.80</span><button class="chgbtn" id="chgBtn" type="button">업데이트 내역 보기</button></div>
   <label class="field">리그 <select id="league" aria-label="리그 선택"><option>불러오는 중…</option></select></label>
   <span class="clipchip" id="clipchip" title="게임에서 Ctrl+C로 복사한 아이템을 자동으로 받아요">Ctrl+C 자동 받기</span>
   <button class="btn conn" id="connBtn" type="button"><span class="dot" id="connDot"></span><span id="connLabel">카카오 로그인 연결</span></button>
@@ -1847,6 +1847,7 @@ drawTgt();
 
 /* ---------- 업데이트 내역 ([업데이트 내역 보기] 버튼) ---------- */
 var CHANGES = [
+  ['v0.80', '2026-12-19', ['카카오 거래소 매물 받기를 빠르게 (요청마다 생기던 0.35초 대기 없앰, 프록시 자동 찾기 건너뜀)', '매물 칸에 몇 초 걸렸는지 표시 (마우스를 올리면 검색·매물 받기 시간이 나눠서 보여요)']],
   ['v0.79', '2026-12-19', ['Ctrl+C 하면 기다리지 않고 바로 떠요. 게임 중에 대시보드가 뒤에 가려져 있어도 늦어지지 않아요', '카카오 실시간 매물 검색도 바로 시작해요 (연달아 복사하면 마지막 것만 검색)']],
   ['v0.78', '2026-12-17', ['희귀·마법 템: 옵션이 비슷한 매물을 카카오 거래소에서 찾아 최저가 표시 (같은 베이스 + 옵션 수치 80% 이상, 무기는 DPS 80% 이상, 없으면 조건을 줄여 다시 찾음)', '한글·영어 템 모두 지원 (거래소 옵션 목록은 하루 한 번 받아 둠)']],
   ['v0.77', '2026-12-17', ['Path of Building 코드를 받으면 「코드를 인식했어요」 팝업이 떠서 바로 목표/착용으로 저장', '이름 후보 칸에 뜨던 영어 내부 항목([DNT] 등) 숨김']],
@@ -2024,7 +2025,7 @@ function render(m, silent){
   });
   bindFix();
   if (liveKey) startLive(it, m.base, liveKey, silent); else { live.key = null; live.item = null; clearTimeout(live.timer); live.token++; }
-  document.title = it.ko + (main ? ' · ' + fmt(main.value) + ' ' + cur : '') + ' | POE2 시세 v0.79';
+  document.title = it.ko + (main ? ' · ' + fmt(main.value) + ' ' + cur : '') + ' | POE2 시세 v0.80';
   if (!silent && main) addHistory(it, m.base || main.baseType, main);
 }
 
@@ -2085,7 +2086,7 @@ function tradeApi(method, path, body){
 function startLive(it, base, key, silent){
   var slot = $('liveSlot');
   if (silent && live.key === key) { slot.innerHTML = liveHtml(); bindLive(); return; }
-  live.key = key; live.item = it; live.base = base; live.data = null; live.err = null; live.relaxed = false;
+  live.key = key; live.item = it; live.base = base; live.data = null; live.err = null; live.relaxed = false; live.t0 = Date.now(); live.took = null; live.calls = 0;
   if (!kakao.set) { live.err = { error: kakao.expired ? 'auth' : 'nosession' }; slot.innerHTML = liveHtml(); bindLive(); return; }
   live.loading = true; slot.innerHTML = liveHtml(); bindLive();
   clearTimeout(live.timer);
@@ -2096,11 +2097,12 @@ function startLive(it, base, key, silent){
   else live.timer = setTimeout(function(){ if (my === live.token) { live.lastStart = Date.now(); runLive(my, key, it, base); } }, gap);
 }
 function runLive(my, key, it, base){
+  live.calls = (live.calls || 0) + 1;
   tradeApi('POST', 'search', { league: state.league, q: tradeQuery(it, base, live.relaxed) }).then(function(j){
     if (my !== live.token) return;
     // 희귀 템: 옵션 모두 맞는 매물이 없으면 하나 빼고(개수 조건) 한 번 더
     if (j && j.ok && !j.total && rareItem(it) && (live.relaxed || 0) < 2) { live.relaxed = (live.relaxed || 0) + 1; runLive(my, key, it, base); return; }
-    live.loading = false;
+    live.loading = false; live.took = live.t0 ? Date.now() - live.t0 : null;
     if (j && j.ok) { live.data = j; live.err = null; }
     else { live.err = j || { error: 'network' };
       if (live.err.error === 'rate') { var wait = Math.min(300, (live.err.retryAfter || 60)) * 1000 + 500;
@@ -2140,7 +2142,9 @@ function liveHtml(){
   var d = live.data; if (!d) return '';
   var rows = [].concat(d.listings || []);
   var when = d.at ? new Date(d.at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + '에 받음' : '';
-  top += '<span class="when">' + esc(when) + '</span><span class="grow"><button class="btn sm" type="button" data-act="retry">새로 받기</button>' + link + '</span></div>';
+  if (live.took != null) when += ' · ' + (live.took / 1000).toFixed(1) + '초 걸림' + (live.calls > 1 ? ' (검색 ' + live.calls + '번)' : '');
+  var tip = d.ms ? '마지막 검색: 거래소 검색 ' + d.ms.search + 'ms · 매물 받기 ' + d.ms.fetch + 'ms · 기다림 포함 ' + d.ms.all + 'ms' : '';
+  top += '<span class="when"' + (tip ? ' title="' + esc(tip) + '"' : '') + '>' + esc(when) + '</span><span class="grow"><button class="btn sm" type="button" data-act="retry">새로 받기</button>' + link + '</span></div>';
   var rx = rs.length ? rareRelax(rp, rs, live.relaxed) : null, pd = rp ? C.itemStats(rp) : {};
   var cond = rs.length ? '<p class="msg mut rcond">검색 조건: 같은 베이스' + (pd.pdps > 0 ? ' · 물리 DPS ' + Math.floor(pd.pdps * 0.8) + ' 이상' : '') + (pd.edps > 0 ? ' · 원소 DPS ' + Math.floor(pd.edps * 0.8) + ' 이상' : '') +
     (rx && rx.noStats ? ' (옵션 조건은 뺌)' : ' · 아래 옵션 ' + (rx && rx.minCount ? '<b>' + rx.minCount + '개 이상</b>' : '<b>모두</b>') + ' 내 템 수치의 80% 이상') + ':<br>' + rs.map(function(x){ return esc(x.text); }).join(' · ') +
@@ -2308,7 +2312,7 @@ $('quitBtn').addEventListener('click', function(){
     tokenLost = true; clearInterval(clip.timer); lwStop();
     document.body.innerHTML = '<section class="gate"><div class="gate-card" style="text-align:center"><h1>프로그램을 껐어요</h1>' +
       '<p class="lead" style="margin:0">다시 켜려면 바탕화면이나 시작 메뉴의 <b>POE2 시세 대시보드</b>를 실행하세요. 이 탭은 닫아도 돼요.</p></div></section>';
-    document.title = 'POE2 시세 판독기 v0.79 (꺼짐)';
+    document.title = 'POE2 시세 판독기 v0.80 (꺼짐)';
   });
 });
 var TEST_Q = JSON.stringify({ query: { status: { option: 'online' }, type: '신성한 오브' }, sort: { price: 'asc' } });

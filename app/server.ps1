@@ -5,9 +5,15 @@
 # -Hidden: 바탕화면 바로가기로 켤 때(검은 창 없이). 오류는 알림 창으로, 기록은 %LOCALAPPDATA%\POE2시세대시보드\logs 에 남깁니다.
 param([switch]$Hidden, [int]$ReloadFrom = 0)   # -ReloadFrom: 자동 업데이트로 다시 켤 때 이전 포트. 같은 포트면 기존 화면이 스스로 새로고침하므로 새 창을 안 엶
 $ErrorActionPreference = 'Stop'
-$appVer = 'v0.79'   # 화면에 보이는 버전
-$appBuild = 22      # 업데이트 비교용 정수(manifest.version = v<build>), 올리기만 할 것
+$appVer = 'v0.80'   # 화면에 보이는 버전
+$appBuild = 23      # 업데이트 비교용 정수(manifest.version = v<build>), 올리기만 할 것
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+# v0.80 거래소 속도: POST 할 때 '100-continue' 답을 0.35초 기다리던 것과 작은 패킷 묶어 보내기(Nagle)를 끔
+[Net.ServicePointManager]::Expect100Continue = $false
+[Net.ServicePointManager]::UseNagleAlgorithm = $false
+# 프록시를 따로 쓰지 않는 PC면 프록시 자동 찾기(WPAD, 처음 요청이 1~2초 늦어질 수 있음)를 건너뜀
+$noProxy = $false
+try { $inet = Get-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings' -ErrorAction Stop; if ([int]$inet.ProxyEnable -ne 1 -and -not $inet.AutoConfigURL) { $noProxy = $true } } catch {}
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 function Fail([string]$msg) {
   if ($Hidden) {
@@ -228,6 +234,8 @@ function Trade-Call([string]$method, [string]$url, [string]$body, $sess) {
   Poll-Clip
   $req = [System.Net.HttpWebRequest]::Create($url)
   $req.Method = $method; $req.Timeout = 15000; $req.AllowAutoRedirect = $false
+  if ($noProxy) { $req.Proxy = $null }
+  $sw = [Diagnostics.Stopwatch]::StartNew()
   $req.UserAgent = $(if ($sess.ua) { $sess.ua } else { 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' })
   $req.Accept = 'application/json'
   $req.Referer = 'https://poe.kakaogames.com/trade2'
@@ -246,6 +254,7 @@ function Trade-Call([string]$method, [string]$url, [string]$body, $sess) {
     $code = [int]$resp.StatusCode
     $sr = New-Object IO.StreamReader($resp.GetResponseStream(), [Text.Encoding]::UTF8); $text = $sr.ReadToEnd(); $sr.Close()
     Apply-RateHeaders $resp.Headers $code
+    $script:lastNetMs = [int]$sw.ElapsedMilliseconds
     return @{ code = $code; text = $text; ctype = [string]$resp.ContentType; location = [string]$resp.Headers['Location']; cf = ([string]$resp.Headers['cf-mitigated'] -eq 'challenge') }
   } finally { $resp.Close(); Poll-Clip }
 }
@@ -382,7 +391,9 @@ function Trade-Search([string]$league, [string]$q, [bool]$fetchListings, $sessIn
   $hit = $(if ($sessIn) { $null } else { $trade.cache[$key] })   # 로그인 확인은 항상 새로 물어봄
   if ($hit -and ((Get-Date) - $hit.t).TotalSeconds -lt 60) { return $hit.json }   # 같은 검색은 60초 동안 다시 쓰기
   if ((Get-Date) -lt $trade.blockedUntil) { return (Err-Json 'rate') }
+  $swAll = [Diagnostics.Stopwatch]::StartNew(); $msS = 0; $msF = 0
   $r = Trade-Call 'POST' ($tradeBase + 'search/poe2/' + [Uri]::EscapeDataString($league)) $q $sess
+  $msS = $script:lastNetMs
   $e = Trade-Error $r
   if ($e) { $m = $null; try { $m = ($r.text | ConvertFrom-Json).error.message } catch {}; return (Err-Json $e $m) }
   $sr = $r.text | ConvertFrom-Json
@@ -391,6 +402,7 @@ function Trade-Search([string]$league, [string]$q, [bool]$fetchListings, $sessIn
   if ($fetchListings -and $ids.Count -gt 0) {
     if ((Get-Date) -lt $trade.blockedUntil) { return (Err-Json 'rate') }
     $f = Trade-Call 'GET' ($tradeBase + 'fetch/' + ($ids -join ',') + '?query=' + $sr.id + '&realm=poe2') $null $sess
+    $msF = $script:lastNetMs
     $e = Trade-Error $f
     if ($e) { return (Err-Json $e) }
     foreach ($x in @(($f.text | ConvertFrom-Json).result)) {
@@ -399,9 +411,10 @@ function Trade-Search([string]$league, [string]$q, [bool]$fetchListings, $sessIn
         indexed = [string]$x.listing.indexed; corrupted = [bool]$x.item.corrupted; ilvl = $x.item.ilvl }
     }
   }
-  $json = (@{ ok = $true; total = $sr.total; id = [string]$sr.id; at = (Get-Date).ToString('o'); listings = $listings } | ConvertTo-Json -Depth 5 -Compress)
+  $msAll = [int]$swAll.ElapsedMilliseconds
+  $json = (@{ ok = $true; total = $sr.total; id = [string]$sr.id; at = (Get-Date).ToString('o'); listings = $listings; ms = @{ search = $msS; fetch = $msF; all = $msAll } } | ConvertTo-Json -Depth 5 -Compress)
   if (-not $sessIn) { $trade.cache[$key] = @{ t = Get-Date; json = $json } }
-  Write-Host ("  [{0:HH:mm:ss}] 거래소 검색: {1}개 중 {2}개 받음" -f (Get-Date), $sr.total, $listings.Count)
+  Write-Host ("  [{0:HH:mm:ss}] 거래소 검색: {1}개 중 {2}개 받음 (검색 {3}ms, 매물 {4}ms, 대기 포함 전체 {5}ms)" -f (Get-Date), $sr.total, $listings.Count, $msS, $msF, $msAll)
   return $json
 }
 # 재화 한글 이름: 카카오 거래소의 항목 목록(data/static)에서 id → 한글 이름만 뽑아 둠.
@@ -761,6 +774,7 @@ Write-Host ("  클립보드 감시: {0}" -f $(if ($winSeq) { '켜짐 (복사 번
 # Ctrl+C 감시 (v0.79): 50ms마다 복사 번호를 보고, 새 아이템이면 기다리던 대시보드 요청(롱 폴링)에 바로 답함.
 $clipWait = New-Object System.Collections.ArrayList   # 대시보드가 '새 복사 있으면 바로 알려 줘' 하고 걸어 둔 요청들
 $clipTick = 0
+$lastNetMs = 0
 function Answer-Clip($w) {
   $obj = @{ seq = $script:clipSeq }
   if ($script:clipSeq -gt $w.since) { $obj.text = $script:clipText }
