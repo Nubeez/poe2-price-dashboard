@@ -1,18 +1,18 @@
 {
- "version": "v26",
- "date": "2026-12-19",
- "notes": "- 희귀·마법 템 시세 칸에 '이 베이스에서 비싸게 팔리는 옵션'을 따로 보여 줌 (맨 위는 지금처럼 내 옵션과 비슷한 매물)",
+ "version": "v27",
+ "date": "2026-12-20",
+ "notes": "- 착용 장비 비교를 내 캐릭터 기준으로: 목표 장비에 가까워지는지, 넘친 저항 빼기, 저항 75% 아래·능력치 부족 알림",
  "files": [
   {
    "name": "poe2-price.html",
    "path": "app/poe2-price.html",
-   "sha256": "514cf1f289fba28ae5189d81d50c83ff7559458f7b6f5070660387024a918ca2",
-   "size": 509328
+   "sha256": "72ed80ec658bbcde84bd6987732c3157bd10e3faa785eb59b4a56d55d771029a",
+   "size": 522611
   },
   {
    "name": "server.ps1",
    "path": "app/server.ps1",
-   "sha256": "ee14256dff7ae272c51e747d11a1f73e71c1f813fe406a69ea5a72d71f971dbf",
+   "sha256": "1ba092bbb543a98a881c2f531e701336fac261144fbe5061b367a8524aed83b8",
    "size": 66810
   },
   {
@@ -24,8 +24,8 @@
   {
    "name": "사용법.txt",
    "path": "app/usage.txt",
-   "sha256": "b56d041f463fe2f36af162490360872100719299988970139c540ba04e6ac0ab",
-   "size": 19246
+   "sha256": "bb8f73df198e91124ae9508af85e6633c1013c7b9db2456b84fb9dbff0c649f1",
+   "size": 20083
   },
   {
    "name": "app.ico",
@@ -34,5 +34,5 @@
    "size": 19272
   }
  ],
- "label": "v0.83"
+ "label": "v0.84"
 }

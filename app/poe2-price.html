@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>POE2 시세 판독기 v0.83</title>
+<title>POE2 시세 판독기 v0.84</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://cdn.jsdelivr.net; font-src https://cdn.jsdelivr.net; img-src https: data:; media-src data:; connect-src 'self' https://poe.ninja; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css" integrity="sha384-uR1wgObmx89ZQ4VVXHdzjbDJZ1PvBK01K+E3GebmaBKdZ87qRJvBWPoPbzWeEd5T" crossorigin="anonymous">
@@ -249,6 +249,19 @@ a.btn{text-decoration:none;color:inherit}
 .ctable .info{display:block;font-size:11.5px;color:var(--faint)}
 .ctable .d{font-variant-numeric:tabular-nums;font-size:12.5px;white-space:nowrap}
 .ctable .nm{max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mebox{padding:12px 20px 0;font-size:13px;color:var(--muted)}
+.mebox summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:6px;width:max-content;max-width:100%;flex-wrap:wrap}
+.mebox summary::-webkit-details-marker{display:none}
+.mebox summary svg{width:14px;height:14px;flex:none;transition:transform 160ms var(--ease-out)}
+.mebox[open] summary svg{transform:rotate(90deg)}
+.mebox summary b{color:var(--text);font-weight:600}
+.mebox .msum{color:var(--faint);font-variant-numeric:tabular-nums}
+.mefields{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;margin-top:10px}
+.mefields .grp{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.mefields .gh{color:var(--faint);font-size:12px}
+.mefields label{display:flex;align-items:center;gap:5px;font-size:12.5px}
+.mefields input{width:58px;background:var(--panel-2);border:1px solid var(--line);border-radius:7px;padding:4px 8px;font-size:13px;font-variant-numeric:tabular-nums;color:var(--text)}
+.mefields .mehint{flex-basis:100%;margin:0;font-size:12px;color:var(--faint)}
 .cempty{color:var(--muted);font-size:14px;max-width:640px}
 .cempty strong{display:block;color:var(--text);font-size:16px;font-weight:600;margin-bottom:4px}
 .gearlist{grid-column:1/-1;border-top:1px solid var(--line);padding-top:12px;font-size:13px;color:var(--muted)}
@@ -325,7 +338,7 @@ body.tgt-flash .tgt{animation:tflash 1.2s ease-out 2}
 </head>
 <body>
 <header class="bar">
-  <div class="brand"><svg class="i" viewBox="0 0 24 24" style="color:var(--accent)"><path d="M12 2 4 7v10l8 5 8-5V7z"/><path d="m12 7 4 2.5v5L12 17l-4-2.5v-5z"/></svg>POE2 시세 판독기<span class="ver" id="verLbl">v0.83</span><button class="chgbtn" id="chgBtn" type="button">업데이트 내역 보기</button></div>
+  <div class="brand"><svg class="i" viewBox="0 0 24 24" style="color:var(--accent)"><path d="M12 2 4 7v10l8 5 8-5V7z"/><path d="m12 7 4 2.5v5L12 17l-4-2.5v-5z"/></svg>POE2 시세 판독기<span class="ver" id="verLbl">v0.84</span><button class="chgbtn" id="chgBtn" type="button">업데이트 내역 보기</button></div>
   <label class="field">리그 <select id="league" aria-label="리그 선택"><option>불러오는 중…</option></select></label>
   <span class="clipchip" id="clipchip" title="게임에서 Ctrl+C로 복사한 아이템을 자동으로 받아요">Ctrl+C 자동 받기</span>
   <button class="btn conn" id="connBtn" type="button"><span class="dot" id="connDot"></span><span id="connLabel">카카오 로그인 연결</span></button>
@@ -419,6 +432,9 @@ body.tgt-flash .tgt{animation:tflash 1.2s ease-out 2}
 
   <section class="panel cmp" id="cmpPanel" hidden aria-labelledby="cmpTitle">
     <h2 id="cmpTitle">착용 장비와 비교 <span class="grow"><label class="lvfield" for="charLv">캐릭터 레벨 <input id="charLv" type="number" inputmode="numeric" min="1" max="100" placeholder="–"></label></span></h2>
+    <details class="mebox" id="meBox"><summary><svg class="i" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg><b>내 캐릭터 수치</b><span class="msum" id="meSum"></span></summary>
+      <div class="mefields"><div class="grp"><span class="gh">저항 %</span><label>화염 <input type="number" inputmode="numeric" step="1" data-me="res.fire" aria-label="화염 저항 %"></label><label>냉기 <input type="number" inputmode="numeric" step="1" data-me="res.cold" aria-label="냉기 저항 %"></label><label>번개 <input type="number" inputmode="numeric" step="1" data-me="res.lightning" aria-label="번개 저항 %"></label><label>카오스 <input type="number" inputmode="numeric" step="1" data-me="res.chaos" aria-label="카오스 저항 %"></label></div><div class="grp"><span class="gh">능력치</span><label>힘 <input type="number" inputmode="numeric" min="0" step="1" data-me="attr.str" aria-label="힘"></label><label>민첩 <input type="number" inputmode="numeric" min="0" step="1" data-me="attr.dex" aria-label="민첩"></label><label>지능 <input type="number" inputmode="numeric" min="0" step="1" data-me="attr.int" aria-label="지능"></label></div>
+      <p class="mehint">캐릭터 창(C)의 값을 지금 장비를 낀 상태 그대로 넣어 주세요. 저항이 75%를 넘으면 넘친 값까지 (예: 82). Path of Building 코드로 내 착용 장비를 저장하면 코드에 들어 있는 값으로 채워져요.</p></div></details>
     <div class="cmp-body" id="cmpBody" aria-live="polite"></div>
   </section>
 
@@ -928,6 +944,11 @@ body.tgt-flash .tgt{animation:tflash 1.2s ease-out 2}
       st.pdps = st.phys * st.aps; st.edps = ele * st.aps; st.dps = (st.phys + ele) * st.aps;
     }
     var rq = /(?:레벨|Level)\s*(\d+)/i.exec(it.req || ''); if (rq) st.reqLevel = +rq[1];
+    // v0.84 요구 능력치: "23 민첩", "민첩 23", "23 Dex", "Dex: 23"
+    st.reqAttr = { str: 0, dex: 0, int: 0 };
+    var AK = { '힘': 'str', '민첩': 'dex', '지능': 'int', str: 'str', dex: 'dex', int: 'int' }, ra;
+    var rre = /(\d+)\s*(힘|민첩|지능|Str|Dex|Int)[a-z]*|(힘|민첩|지능|Str|Dex|Int)[a-z]*\s*[:：]?\s*(\d+)/gi;
+    while ((ra = rre.exec(it.req || ''))) { var ak = AK[(ra[2] || ra[3]).toLowerCase()] || AK[ra[2] || ra[3]]; if (ak) st.reqAttr[ak] = Math.max(st.reqAttr[ak], +(ra[1] || ra[4])); }
     (it.groups || []).forEach(function (g) { if (g.kind === 'prefix') { st.prefix++; st.advanced = true; } if (g.kind === 'suffix') { st.suffix++; st.advanced = true; } });
     allLines(it).forEach(function (l) {
       var t = l.text, m, n;
@@ -962,9 +983,16 @@ body.tgt-flash .tgt{animation:tflash 1.2s ease-out 2}
     return k(a) === k(b);
   }
   function r1(x) { return Math.round(x * 10) / 10; }
+  var RES_CAP = 75;
+  function meNum(me, g, k) { var v = me && me[g] ? me[g][k] : null; return typeof v === 'number' && isFinite(v) ? v : null; }
+  function josaK(w, pair) { var c = String(w || '').slice(-1).charCodeAt(0) - 0xAC00; if (c < 0 || c > 11171) return pair.charAt(0); return c % 28 ? pair.charAt(0) : pair.charAt(1); }
+  var ATTR_KO = { str: '힘', dex: '민첩', int: '지능' };
+  // opt.me = 내 캐릭터 수치 { res:{fire,cold,lightning,chaos}, attr:{str,dex,int} } (지금 장비를 낀 상태, 비어 있어도 됨)
+  // opt.target = 같은 부위 목표 장비 (있으면 목표에 얼마나 가까워지는지로 판정)
+  // opt.others = 다른 부위에 저장한 착용 장비 [{ label, it }] (바꾸면 능력치가 모자라서 못 끼게 되는지 봄)
   function compareItems(curIt, candIt, opt) {
     opt = opt || {};
-    var A = itemStats(curIt), B = itemStats(candIt), rows = [], parts = [], notes = [];
+    var A = itemStats(curIt), B = itemStats(candIt), rows = [], parts = [], notes = [], me = opt.me || null;
     var weapon = A.weapon || B.weapon;
     function fv(v, fmt) { if (v == null) return '–'; if (fmt === 'lv') return v ? '+' + v : '없음'; if (fmt === 'pct') return v ? r1(v) + '%' : '없음'; if (fmt === 'ppct') return v ? '+' + r1(v) + '%' : '없음'; if (fmt === 'int') return '약 ' + Math.round(v); return String(Math.round(v * 10) / 10); }
     function line(label, a, b, fmt, tail) { return label + ' ' + fv(b, fmt) + ' (지금 ' + fv(a, fmt) + ')' + (tail ? ', ' + tail : ''); }
@@ -987,11 +1015,19 @@ body.tgt-flash .tgt{animation:tflash 1.2s ease-out 2}
       });
       [['fire', '화염 저항', .5], ['cold', '냉기 저항', .5], ['lightning', '번개 저항', .5], ['chaos', '카오스 저항', .6]].forEach(function (w) {
         var a = A.res[w[0]], b = B.res[w[0]]; if (!a && !b) return;
-        add('res_' + w[0], w[1], a, b, (b - a) * w[2], '', 'pct');
+        var m = meNum(me, 'res', w[0]);
+        if (m == null) { add('res_' + w[0], w[1], a, b, (b - a) * w[2], '', 'pct'); return; }
+        // v0.84 내 저항 기준: 75%를 넘는 부분은 점수에 안 넣고, 75% 아래로 떨어지면 크게 감점
+        var after = m - a + b, gain = Math.min(after, RES_CAP) - Math.min(m, RES_CAP);
+        add('res_' + w[0], w[1], a, b, gain * w[2], gain > 0 && m < RES_CAP ? '모자란 저항을 채워요' : '', 'pct');
+        var row = rows[rows.length - 1];
+        row.info = '내 저항 ' + r1(m) + '% → 바꾸면 ' + r1(after) + '%' + (!gain && b !== a ? ' (75% 넘는 부분이라 점수에서 뺐어요)' : '');
+        if (!gain) row.capped = true;
+        if (after < RES_CAP && m >= RES_CAP) { var cp = { key: 'cap_' + w[0], pts: -3, why: '바꾸면 ' + w[1] + josaK(w[1], '이가') + ' 75% 아래(' + r1(after) + '%)로 떨어져요', cap: true }; parts.push(cp); notes.push(cp.why); }
       });
       [['str', '힘'], ['dex', '민첩'], ['int', '지능']].forEach(function (w) {
         var a = A.attr[w[0]], b = B.attr[w[0]]; if (!a && !b) return;
-        add('attr_' + w[0], w[1], a, b, (b - a) / 5, '', 'num');
+        add('attr_' + w[0], w[1], a, b, (b - a) / (meNum(me, 'attr', w[0]) != null ? 10 : 5), '', 'num');
       });
     }
     // 스킬 레벨: 지금 장비에 붙은 종류 + '모든' 만 점수에 넣음
@@ -1006,7 +1042,39 @@ body.tgt-flash .tgt{animation:tflash 1.2s ease-out 2}
     var verdict = score >= 4 ? 'swap' : score <= -4 ? 'keep' : 'even';
     var lvl = opt.charLevel > 0 ? opt.charLevel : null, blocked = false;
     if (B.reqLevel != null) rows.push({ key: 'req', label: '요구 레벨', cur: A.reqLevel, cand: B.reqLevel, pts: 0, fmt: 'num', info: lvl ? '캐릭터 ' + lvl + '레벨' : '' });
-    if (lvl && B.reqLevel && B.reqLevel > lvl) { blocked = true; notes.push('요구 레벨이 ' + B.reqLevel + '이라 ' + (B.reqLevel - lvl) + '레벨 더 올려야 낄 수 있어요'); }
+    var blockWhy = null;
+    if (lvl && B.reqLevel && B.reqLevel > lvl) { blocked = true; blockWhy = 'level'; notes.push('요구 레벨이 ' + B.reqLevel + '이라 ' + (B.reqLevel - lvl) + '레벨 더 올려야 낄 수 있어요'); }
+    // v0.84 요구 능력치: 템 자기 능력치는 자기 요구에 안 들어가니 지금 템을 뺀 내 능력치로 봄
+    ['str', 'dex', 'int'].forEach(function (k) {
+      var m = meNum(me, 'attr', k); if (m == null) return;
+      var need = B.reqAttr[k], without = m - A.attr[k], after = without + B.attr[k];
+      if (need && need > without) { blocked = true; blockWhy = blockWhy || 'attr'; notes.push(ATTR_KO[k] + josaK(ATTR_KO[k], '이가') + ' ' + (need - without) + ' 모자라서 바로 낄 수 없어요 (요구 ' + need + ', 지금 템을 빼면 ' + without + ')'); }
+      (opt.others || []).forEach(function (o) {
+        var os = itemStats(o.it), on = os.reqAttr[k];
+        if (on && after < on && m >= on) notes.push('바꾸면 ' + ATTR_KO[k] + josaK(ATTR_KO[k], '이가') + ' ' + (m - after) + ' 줄어서(' + m + ' → ' + after + ') 저장한 ' + o.label + '(요구 ' + ATTR_KO[k] + ' ' + on + ')' + josaK(o.label, '을를') + ' 못 낄 수 있어요');
+      });
+    });
+    // v0.84 목표 장비가 있으면: 목표에 있는 수치만, 목표보다 높은 건 목표까지만 셈 (그냥 수치가 높다고 바꾸지 않게)
+    var tmode = null;
+    if (opt.target) {
+      var tc = targetScore(opt.target, curIt), tn = targetScore(opt.target, candIt);
+      if (tc.pct != null && tn.pct != null) {
+        tmode = { cur: tc.pct, cand: tn.pct };
+        rows.unshift({ key: 'target', label: '목표 장비 대비', cur: tc.pct, cand: tn.pct, pts: 0, fmt: 'pct', info: '목표보다 높은 수치는 목표만큼만 셈' });
+        var tparts = [];
+        tn.rows.forEach(function (rn) {
+          var rc = tc.rows.filter(function (x) { return x.label === rn.label; })[0]; if (!rc) return;
+          var d = (Math.min(rn.c, rn.t) - Math.min(rc.c, rc.t)) / rn.t * rn.share * 100;
+          if (Math.abs(d) < 0.5) return;
+          var f = function (v) { return rn.fmt === 'lv' ? '+' + v : rn.fmt === 'pct' || rn.fmt === 'ppct' ? r1(v) + '%' : String(Math.round(v)); };
+          tparts.push({ key: 'tg_' + rn.label, pts: d * 0.4, why: rn.label + ' ' + f(rn.c) + ' (지금 ' + f(rc.c) + ', 목표 ' + f(rn.t) + ')' });
+        });
+        parts = tparts.concat(parts.filter(function (p) { return p.cap; }));
+        notes.unshift('목표 장비 기준으로 판정했어요: 지금 ' + tc.pct + '% → 새 템 ' + tn.pct + '%');
+      }
+    }
+    score = parts.reduce(function (s, p) { return s + p.pts; }, 0);
+    verdict = score >= 4 ? 'swap' : score <= -4 ? 'keep' : 'even';
     if (B.advanced && B.maxAffix) {
       var open = (B.maxAffix - B.prefix) + (B.maxAffix - B.suffix);
       rows.push({ key: 'open', label: '남은 옵션 자리', cur: A.advanced && A.maxAffix ? (A.maxAffix - A.prefix) + (A.maxAffix - A.suffix) : null, cand: open, pts: 0, fmt: 'num',
@@ -1014,11 +1082,12 @@ body.tgt-flash .tgt{animation:tflash 1.2s ease-out 2}
       if (open > 0) notes.push('옵션 자리가 ' + open + '개 남아서(접두어 ' + (B.maxAffix - B.prefix) + ', 접미어 ' + (B.maxAffix - B.suffix) + ') 더 키울 수 있어요');
     }
     parts.sort(function (x, y) { return Math.abs(y.pts) - Math.abs(x.pts); });
-    var lead = parts.filter(function (p) { return Math.abs(p.pts) >= 1 && (verdict === 'even' || (verdict === 'swap') === (p.pts > 0)); });
+    var rparts = parts.filter(function (p) { return !p.cap; });   // 저항 75% 경고는 아래 알림 줄에 따로 보여 줌
+    var lead = rparts.filter(function (p) { return Math.abs(p.pts) >= 1 && (verdict === 'even' || (verdict === 'swap') === (p.pts > 0)); });
     var picked = lead.slice(0, 3);
-    if (picked.length < 3) parts.filter(function (p) { return lead.indexOf(p) < 0 && Math.abs(p.pts) >= 1; }).slice(0, 3 - picked.length).forEach(function (p) { picked.push(p); });
+    if (picked.length < 3) rparts.filter(function (p) { return lead.indexOf(p) < 0 && Math.abs(p.pts) >= 1; }).slice(0, 3 - picked.length).forEach(function (p) { picked.push(p); });
     var reasons = picked.map(function (p) { return { text: p.why, good: p.pts > 0 }; });
-    return { verdict: verdict, blocked: blocked, score: r1(score), weapon: weapon, rows: rows, reasons: reasons, notes: notes, cur: A, cand: B, unscored: !parts.length };
+    return { verdict: verdict, blocked: blocked, blockWhy: blockWhy, target: tmode, score: r1(score), weapon: weapon, rows: rows, reasons: reasons, notes: notes, cur: A, cand: B, unscored: !parts.length && !tmode };
   }
 
   /* ---------- 빌드 목표 장비 (poe.ninja 캐릭터) ----------
@@ -1145,7 +1214,13 @@ body.tgt-flash .tgt{animation:tflash 1.2s ease-out 2}
       var d = pobItem(items[id], POB_SLOT[nm], cats); if (d) out.push({ itemData: d });
     }
     var lv = /<Build\b[^>]*\blevel="(\d+)"/.exec(xml), cls = /<Build\b[^>]*\bascendClassName="([^"]*)"/.exec(xml);
-    return { items: out, level: lv ? +lv[1] : 0, class: cls ? cls[1] : '' };
+    // v0.84 Path of Building 이 계산해 둔 캐릭터 수치(PlayerStat)가 있으면 저항·능력치를 같이 넘김
+    var ps = {}, pre = /<PlayerStat\b[^>]*\/?>/g, pm;
+    while ((pm = pre.exec(xml))) { var sk = attr(pm[0], 'stat'), sv = parseFloat(attr(pm[0], 'value')); if (sk && isFinite(sv)) ps[sk] = sv; }
+    var me = null, rv = function (k) { return ps[k + 'Resist'] != null ? Math.round(ps[k + 'Resist'] + (ps[k + 'ResistOverCap'] || 0)) : null; };
+    if (ps.FireResist != null || ps.Str != null) me = { res: { fire: rv('Fire'), cold: rv('Cold'), lightning: rv('Lightning'), chaos: rv('Chaos') },
+      attr: { str: ps.Str != null ? Math.round(ps.Str) : null, dex: ps.Dex != null ? Math.round(ps.Dex) : null, int: ps.Int != null ? Math.round(ps.Int) : null } };
+    return { items: out, level: lv ? +lv[1] : 0, class: cls ? cls[1] : '', me: me };
   }
   var SKILL_KO = { projectile: '투사체', spell: '주문', melee: '근접', minion: '소환수', fire: '화염', cold: '냉기', lightning: '번개', chaos: '카오스', physical: '물리', trap: '덫', attack: '공격' };
   function skillVal(skills, cat) {
@@ -1183,6 +1258,7 @@ body.tgt-flash .tgt{animation:tflash 1.2s ease-out 2}
       add(k === '모든' ? '모든 스킬 레벨' : k + ' 스킬 레벨', A.skills[c], skillVal(B.skills, c), 12, 'lv');
     });
     rows.sort(function (a, b) { return b.w - a.w; });
+    rows.forEach(function (r) { r.share = tot ? r.w / tot : 0; });
     return { pct: tot ? Math.round(got / tot * 100) : null, rows: rows, weapon: A.weapon };
   }
 
@@ -1489,6 +1565,48 @@ $('charLv').addEventListener('input', function(){
   try { if (v) localStorage.setItem(LV_KEY, String(v)); else localStorage.removeItem(LV_KEY); } catch (e) {}
   drawCompare();
 });
+/* v0.84 내 캐릭터 수치: 저항·능력치 (이 PC 브라우저에만 저장) → 넘친 저항은 점수에서 빼고, 75% 아래로 떨어지거나 능력치가 모자라면 알려 줌 */
+var ME_KEY = 'poe2price.me';
+function loadMe(){
+  var o = { res: {}, attr: {} };
+  try { var j = JSON.parse(localStorage.getItem(ME_KEY) || 'null'); if (j && typeof j === 'object') ['res', 'attr'].forEach(function(g){ if (j[g] && typeof j[g] === 'object') Object.keys(j[g]).forEach(function(k){ var v = j[g][k]; if (typeof v === 'number' && isFinite(v) && Math.abs(v) < 10000) o[g][k] = v; }); }); } catch (e) {}
+  return o;
+}
+var me = loadMe();
+function meEmpty(){ return !Object.keys(me.res).length && !Object.keys(me.attr).length; }
+function saveMe(){ try { if (meEmpty()) localStorage.removeItem(ME_KEY); else localStorage.setItem(ME_KEY, JSON.stringify(me)); } catch (e) {} }
+function meSummary(){
+  var el = $('meSum'); if (!el) return;
+  if (meEmpty()) { el.textContent = '넣어 두면 넘친 저항은 빼고, 저항이 75% 아래로 떨어지거나 능력치가 모자라면 알려 줘요'; return; }
+  var r = ['fire', 'cold', 'lightning', 'chaos'].map(function(k){ return me.res[k] != null ? me.res[k] : '–'; }).join(' / ');
+  var a = [['str', '힘'], ['dex', '민첩'], ['int', '지능']].filter(function(x){ return me.attr[x[0]] != null; }).map(function(x){ return x[1] + ' ' + me.attr[x[0]]; }).join(' ');
+  el.textContent = '저항 ' + r + (a ? ' · ' + a : '');
+}
+function meFill(){
+  Array.prototype.forEach.call(document.querySelectorAll('[data-me]'), function(inp){ var k = inp.getAttribute('data-me').split('.'), v = me[k[0]][k[1]]; inp.value = v != null ? v : ''; });
+  meSummary();
+}
+Array.prototype.forEach.call(document.querySelectorAll('[data-me]'), function(inp){
+  inp.addEventListener('input', function(){
+    var k = inp.getAttribute('data-me').split('.'), v = inp.value.trim() === '' ? NaN : Math.round(+inp.value);
+    if (isFinite(v) && Math.abs(v) < 10000) me[k[0]][k[1]] = v; else delete me[k[0]][k[1]];
+    saveMe(); meSummary(); drawCompare();
+  });
+});
+meFill();
+// 같은 부위 목표 장비 중 새 템과 가장 가까운 것
+function targetForCompare(it){
+  if (!tgt || !tgt.items.length) return null;
+  var g = C.gearGroup(C.slotOf(it)); if (!g) return null;
+  var best = null;
+  tgt.items.filter(function(x){ return x.g === g; }).forEach(function(t){
+    var T = null; try { T = C.parseItem(t.text); } catch (e) {}
+    if (!T || !T.ok) return;
+    var r = C.targetScore(T, it); if (r.pct == null) return;
+    if (!best || r.pct > best.pct) best = { T: T, pct: r.pct };
+  });
+  return best ? best.T : null;
+}
 function josa(w, pair){   // 받침에 맞는 조사: '이가' '을를' '은는' '으로'
   var c = String(w || '').trim().slice(-1), code = c.charCodeAt(0) - 0xAC00;
   if (code < 0 || code > 11171) return pair === '으로' ? '(으)로' : pair.charAt(0) + '(' + pair.charAt(1) + ')';
@@ -1513,7 +1631,7 @@ function cfv(v, f){
 function cdiff(row){
   if (row.cur == null || row.cand == null) return '';
   var d = row.cand - row.cur; if (Math.abs(d) < 1e-9) return '<span class="d mut">같음</span>';
-  var better = row.key === 'req' ? d < 0 : d > 0, neutral = row.key === 'open' || row.key === 'incPhys' || (row.pts === 0 && /^skill_/.test(row.key));
+  var better = row.key === 'req' ? d < 0 : d > 0, neutral = row.key === 'open' || row.key === 'incPhys' || row.capped || (row.pts === 0 && /^skill_/.test(row.key));
   var txt = (d > 0 ? '+' : '−') + (row.fmt === 'num2' ? Math.abs(d).toFixed(2) : fmt(/pct/.test(row.fmt) ? Math.round(Math.abs(d) * 10) / 10 : Math.abs(d))) + (/pct/.test(row.fmt) ? '%p' : '');
   return '<span class="d ' + (neutral ? 'mut' : better ? 'up' : 'down') + '">' + txt + '</span>';
 }
@@ -1551,15 +1669,24 @@ function drawCompare(){
       '<div class="cact"><button class="btn primary" type="button" id="equipBtn">지금 착용 장비로 저장</button><span class="mut">이 PC의 브라우저에만 저장돼요</span></div></div>';
   } else {
     var best = null;
-    saved.forEach(function(x){ var r = C.compareItems(x.it, it, { charLevel: lv }); if (!best || r.score > best.r.score) best = { x: x, r: r }; });
+    var T = targetForCompare(it);
+    saved.forEach(function(x){
+      var others = [];
+      Object.keys(gear.slots).forEach(function(k){ slotEntries(k).forEach(function(o){ if (!(k === canonKey(slot) && o.i === x.i)) others.push({ label: k, it: o.it }); }); });
+      var r = C.compareItems(x.it, it, { charLevel: lv, me: meEmpty() ? null : me, target: T, others: others });
+      if (!best || r.score > best.r.score) best = { x: x, r: r };
+    });
     var r = best.r, cur = best.x.it, nn = itName(it), cn = itName(cur);
     var chip, line;
     if (r.unscored) { chip = ['even', '비교 어려움']; line = '비교할 수치를 찾지 못했어요. 아래 옵션을 직접 비교해 주세요.'; }
-    else if (r.verdict === 'swap' && r.blocked) { chip = ['even', '레벨 ' + r.cand.reqLevel + '부터']; line = '<span class="nm">' + esc(nn) + '</span>' + josa(nn, '이가') + ' 더 좋지만 ' + r.cand.reqLevel + '레벨부터 낄 수 있어요. 그때까지 보관해 두세요.'; }
-    else if (r.verdict === 'swap') { chip = ['swap', '바꾸기']; line = '<span class="nm">' + esc(nn) + '</span>' + josa(nn, '이가') + ' 더 좋아요. 바꾸는 걸 추천해요.'; }
-    else if (r.verdict === 'keep') { chip = ['keep', '유지']; line = '지금 끼고 있는 <span class="nm">' + esc(cn) + '</span>' + josa(cn, '이가') + ' 더 좋아요. 바꾸지 않아도 돼요.'; }
+    else if (r.verdict === 'swap' && r.blocked && r.blockWhy === 'level') { chip = ['even', '레벨 ' + r.cand.reqLevel + '부터']; line = '<span class="nm">' + esc(nn) + '</span>' + josa(nn, '이가') + ' 더 좋지만 ' + r.cand.reqLevel + '레벨부터 낄 수 있어요. 그때까지 보관해 두세요.'; }
+    else if (r.verdict === 'swap' && r.blocked) { chip = ['even', '능력치 부족']; line = '<span class="nm">' + esc(nn) + '</span>' + josa(nn, '이가') + ' 더 좋지만 능력치가 모자라서 아직 낄 수 없어요. 아래를 확인해 주세요.'; }
+    else if (r.verdict === 'swap') { chip = ['swap', '바꾸기']; line = '<span class="nm">' + esc(nn) + '</span>' + josa(nn, '이가') + (r.target ? ' 목표 장비에 더 가까워요.' : ' 더 좋아요.') + ' 바꾸는 걸 추천해요.'; }
+    else if (r.verdict === 'keep') { chip = ['keep', '유지']; line = '지금 끼고 있는 <span class="nm">' + esc(cn) + '</span>' + josa(cn, '이가') + (r.target ? ' 목표 장비에 더 가까워요.' : ' 더 좋아요.') + ' 바꾸지 않아도 돼요.'; }
+    else if (r.target && r.target.cur >= 100 && r.target.cand >= 100) { chip = ['even', '둘 다 목표 이상']; line = '둘 다 목표 장비 수치를 채워요. 표의 다른 차이를 보고 골라 주세요.'; }
     else { chip = ['even', '비슷해요']; line = '둘이 비슷해요. 표의 차이를 보고 골라 주세요.'; }
-    var notes = r.notes.map(function(n){ return '<span' + (/레벨 더 올려야/.test(n) ? ' class="warn"' : '') + '>' + esc(n) + '</span>'; });
+    var notes = r.notes.map(function(n){ return '<span' + (/레벨 더 올려야|모자라서|75% 아래|못 낄 수/.test(n) ? ' class="warn"' : '') + '>' + esc(n) + '</span>'; });
+    if (!r.target && !(tgt && tgt.items.length) && meEmpty() && !r.unscored) notes.push('<span>지금은 수치가 높은 쪽을 골라요. 위 「내 캐릭터 수치」를 넣거나 빌드 목표 장비를 저장하면 내 캐릭터 기준으로 판정해요</span>');
     if (saved.length > 1) notes.push('<span>저장한 ' + esc(slot) + ' 2개 중 더 약한 <b>' + esc(cn) + '</b>' + josa(cn, '과와') + ' 비교했어요</span>');
     if (!r.cand.advanced && /^(rare|magic)$/.test(it.rarity)) notes.push('<span>게임에서 <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>C</kbd>로 복사하면 남은 옵션 자리까지 비교해요</span>');
     var left = '<div><div class="verdict"><span class="vchip ' + chip[0] + '">' + esc(chip[1]) + '</span></div><div class="vline" style="margin-top:10px">' + line + '</div>' +
@@ -1671,7 +1798,7 @@ function tryPob(txt){
     var list = C.ninjaGear(P);
     if (!list.length) { tstate.msg = { kind: 'err', text: 'Path of Building 코드에 착용 장비가 없어요.' }; tstate.pob = null; drawTgt(); return; }
     list.sort(function(a, b){ return (/2$/.test(a.slot) ? 1 : 0) - (/2$/.test(b.slot) ? 1 : 0); });
-    var res = { pob: true, L: (p && p.L) || { name: '' }, c: { name: (p && p.L && p.L.name) || 'Path of Building 코드', level: P.level }, list: list };
+    var res = { pob: true, L: (p && p.L) || { name: '' }, c: { name: (p && p.L && p.L.name) || 'Path of Building 코드', level: P.level }, list: list, me: P.me || null };
     var tp = $('tgtPanel'); if (tp && tp.scrollIntoView) tp.scrollIntoView({ block: 'start' });
     if (p) { tstate.pending = null; tstate.pob = null; importDone(res, p.asTarget); return; }
     tstate.pob = res;
@@ -1687,11 +1814,16 @@ function importDone(res, asTarget){
   if (res.pob && !asTarget) {
     // Path of Building 코드엔 무기 기본 피해가 없어 착용 무기로 저장하면 비교가 틀어짐 → 무기는 빼고, Ctrl+C로 저장하게 안내
     var keep = res.list.filter(function(x){ return !C.isWeaponGroup(x.g); });
-    skipped = res.list.length - keep.length; res = { pob: true, L: res.L, c: res.c, list: keep };
+    skipped = res.list.length - keep.length; res = { pob: true, L: res.L, c: res.c, list: keep, me: res.me };
   }
   var who = (res.c.name || res.L.name) + (res.c.level ? ' (레벨 ' + res.c.level + ')' : '');
   if (asTarget) { importAsTargets(res); tstate.msg = { kind: 'ok', text: who + '의 장비 ' + res.list.length + '개를 목표로 저장했어요. 이제 템을 Ctrl+C 하면 목표 대비 몇 %인지 알려 드려요.' }; }
-  else { var n = importAsEquipped(res); tstate.msg = { kind: 'ok', text: who + '의 장비를 내 착용 장비로 저장했어요 (' + n + '부위, 그 부위의 예전 저장분은 바뀜).' + (skipped ? ' 무기는 이 코드에 기본 피해 정보가 없어서 뺐어요. 무기는 게임에서 Ctrl+C로 저장해 주세요.' : '') }; }
+  else {
+    var n = importAsEquipped(res), filled = 0;
+    if (res.me) ['res', 'attr'].forEach(function(g){ Object.keys(res.me[g] || {}).forEach(function(k){ var v = res.me[g][k]; if (typeof v === 'number' && isFinite(v)) { me[g][k] = v; filled++; } }); });
+    if (filled) { saveMe(); meFill(); }
+    tstate.msg = { kind: 'ok', text: who + '의 장비를 내 착용 장비로 저장했어요 (' + n + '부위, 그 부위의 예전 저장분은 바뀜).' + (filled ? ' 코드에 있던 저항·능력치로 「내 캐릭터 수치」도 채웠어요.' : '') + (skipped ? ' 무기는 이 코드에 기본 피해 정보가 없어서 뺐어요. 무기는 게임에서 Ctrl+C로 저장해 주세요.' : '') };
+  }
   drawTgt(); drawCompare();
 }
 function ninjaErr(e){
@@ -1857,6 +1989,7 @@ drawTgt();
 
 /* ---------- 업데이트 내역 ([업데이트 내역 보기] 버튼) ---------- */
 var CHANGES = [
+  ['v0.84', '2026-12-20', ['착용 장비와 비교: 수치가 높은 쪽이 아니라 내 캐릭터 기준으로 판정', '목표 장비가 있는 부위는 목표에 얼마나 가까워지는지로 판정 (목표보다 높은 수치는 목표만큼만 셈)', '「내 캐릭터 수치」에 저항·능력치를 넣으면 75% 넘친 저항은 점수에서 빼고, 75% 아래로 떨어지거나 요구 능력치가 모자라면 알려 줌 (저장한 다른 장비를 못 끼게 되는 것도)', 'Path of Building 코드로 내 착용 장비를 저장할 때 코드에 저항·능력치가 있으면 자동으로 채움']],
   ['v0.83', '2026-12-19', ['희귀·마법 템 시세 칸: 맨 위 "옵션이 비슷한 매물" 아래에 "이 베이스에서 비싸게 팔리는 옵션"을 따로 보여 줌 (같은 베이스 3일 내 가장 비싼 매물 10개에 많이 붙은 옵션, 평균 수치, 내 템에도 있으면 표시)', '이 검색은 내 템 검색이 끝난 뒤 뒤에서 하고, 새 템을 복사하거나 요청 한도가 빠듯하면 양보함 (같은 베이스는 10분 동안 다시 안 찾음)']],
   ['v0.82', '2026-12-19', ['카카오 거래소와의 연결을 끊지 않고 이어 둬서, 매물을 받을 때마다 새로 연결하던 시간(0.2~0.5초)을 아낌']],
   ['v0.81', '2026-12-19', ['거래소 요청 한도: 한 번 더 쓸 수 있을 때 미리 멈추던 것 고침', '10초 이하로 쉬어야 하면 "잠시 쉬는 중" 대신 기다렸다가 자동으로 이어서 보여 줌 (그사이 새 템을 복사하면 그 검색은 건너뜀)', '희귀 템: 조건을 줄여 다시 찾을 때 두 번에 나눠 찾지 않고 바로 가장 느슨한 조건으로 (검색 최대 2번)']],
@@ -2038,7 +2171,7 @@ function render(m, silent){
   });
   bindFix();
   if (liveKey) startLive(it, m.base, liveKey, silent); else { live.key = null; live.item = null; clearTimeout(live.timer); live.token++; }
-  document.title = it.ko + (main ? ' · ' + fmt(main.value) + ' ' + cur : '') + ' | POE2 시세 v0.83';
+  document.title = it.ko + (main ? ' · ' + fmt(main.value) + ' ' + cur : '') + ' | POE2 시세 v0.84';
   if (!silent && main) addHistory(it, m.base || main.baseType, main);
 }
 
@@ -2413,7 +2546,7 @@ $('quitBtn').addEventListener('click', function(){
     tokenLost = true; clearInterval(clip.timer); lwStop();
     document.body.innerHTML = '<section class="gate"><div class="gate-card" style="text-align:center"><h1>프로그램을 껐어요</h1>' +
       '<p class="lead" style="margin:0">다시 켜려면 바탕화면이나 시작 메뉴의 <b>POE2 시세 대시보드</b>를 실행하세요. 이 탭은 닫아도 돼요.</p></div></section>';
-    document.title = 'POE2 시세 판독기 v0.83 (꺼짐)';
+    document.title = 'POE2 시세 판독기 v0.84 (꺼짐)';
   });
 });
 var TEST_Q = JSON.stringify({ query: { status: { option: 'online' }, type: '신성한 오브' }, sort: { price: 'asc' } });
