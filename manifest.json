@@ -1,19 +1,19 @@
 {
- "version": "v35",
+ "version": "v36",
  "date": "2026-12-20",
- "notes": "- 매물: 상점 즉시 구매 매물로 찾기(직거래 포함으로 바꿀 수 있음), 보통 가격(앞 10개 중간값)",
+ "notes": "- 내 캐릭터 수치를 장비 계획에 반영, 목표 템 가격 알림, 판매 추천가, 매물마다 상점·귓말 표시",
  "files": [
   {
    "name": "poe2-price.html",
    "path": "app/poe2-price.html",
-   "sha256": "05ac59551278e258cef9b08a34498969441d2c4c97324446fc2d61a17ccce7f7",
-   "size": 553916
+   "sha256": "7914ca906afa35802987c5cceda3ec16adfce808a27cc67de535ef5d97398fac",
+   "size": 571941
   },
   {
    "name": "server.ps1",
    "path": "app/server.ps1",
-   "sha256": "6da6d884b2084a405747c99b5c8d0e24c87b8e77f13349ae7e64f1ec3e3db3ac",
-   "size": 69912
+   "sha256": "3c19bd58b6303b1ab38de22b5cb4aa6ab7eaf1fb5573f1831c1a2cdf68356582",
+   "size": 70188
   },
   {
    "name": "stop.ps1",
@@ -24,8 +24,8 @@
   {
    "name": "사용법.txt",
    "path": "app/usage.txt",
-   "sha256": "557b1cf295c11ff5d238943d31492318e281317393d9c558964b89748af24c57",
-   "size": 24379
+   "sha256": "43e536bf420d77958c5c3b5e3d018bf210c759b11f944c810dfa54a66041ad33",
+   "size": 26206
   },
   {
    "name": "app.ico",
@@ -34,5 +34,5 @@
    "size": 19272
   }
  ],
- "label": "v0.92"
+ "label": "v0.93"
 }
