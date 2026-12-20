@@ -1,18 +1,18 @@
 {
- "version": "v34",
+ "version": "v35",
  "date": "2026-12-20",
- "notes": "- 장비 계획: 옵션 다 보여 주기, 목표 템 옵션 전체(고유 효과 포함)와 내 템 비교",
+ "notes": "- 매물: 상점 즉시 구매 매물로 찾기(직거래 포함으로 바꿀 수 있음), 보통 가격(앞 10개 중간값)",
  "files": [
   {
    "name": "poe2-price.html",
    "path": "app/poe2-price.html",
-   "sha256": "6dcf2397249c9337572697e12cfc555ca9b70b383c76d3c67c7bec538ecbbe8f",
-   "size": 548297
+   "sha256": "05ac59551278e258cef9b08a34498969441d2c4c97324446fc2d61a17ccce7f7",
+   "size": 553916
   },
   {
    "name": "server.ps1",
    "path": "app/server.ps1",
-   "sha256": "b048e06d1c286b7c23ffcfe1baa7c60625fc0f6e577f4876c6d19aa557828826",
+   "sha256": "6da6d884b2084a405747c99b5c8d0e24c87b8e77f13349ae7e64f1ec3e3db3ac",
    "size": 69912
   },
   {
@@ -24,8 +24,8 @@
   {
    "name": "사용법.txt",
    "path": "app/usage.txt",
-   "sha256": "59ae02a8d14642b69a0445a7ef0aabb7b12ff243918bc312705cd740a940c740",
-   "size": 23420
+   "sha256": "557b1cf295c11ff5d238943d31492318e281317393d9c558964b89748af24c57",
+   "size": 24379
   },
   {
    "name": "app.ico",
@@ -34,5 +34,5 @@
    "size": 19272
   }
  ],
- "label": "v0.91"
+ "label": "v0.92"
 }
