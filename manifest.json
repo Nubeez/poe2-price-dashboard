@@ -1,18 +1,18 @@
 {
- "version": "v31",
+ "version": "v32",
  "date": "2026-12-20",
- "notes": "- 장비 계획: 인게임 시장 「능력치 빠른 검색」 이름 복사 버튼과 최소값",
+ "notes": "- 장비 계획 칸 글자가 세로로 깨지던 것 고침",
  "files": [
   {
    "name": "poe2-price.html",
    "path": "app/poe2-price.html",
-   "sha256": "abf82a86213dbd0cae444ec899be7cf8bf442b4882242882253d159aa24ba002",
-   "size": 541348
+   "sha256": "7c71bf79b1c75fbfe430a2b7da31ffcdb9ff3a887f983c55ede3277bd4994e7b",
+   "size": 541788
   },
   {
    "name": "server.ps1",
    "path": "app/server.ps1",
-   "sha256": "3c31b1385daaf431a2781d278a062d6d9957d4348b0615a537b09b3137095ac0",
+   "sha256": "4917d42f52b239b4c49229e42f5c0e3caf400e69cfc6353f4ce57340a4a9e213",
    "size": 69912
   },
   {
@@ -24,8 +24,8 @@
   {
    "name": "사용법.txt",
    "path": "app/usage.txt",
-   "sha256": "a203d0acfadd61e45ac35dacebcc78b0e201844607bd186d56d6a7a805798a50",
-   "size": 22461
+   "sha256": "323ff877aae1c12ac5db3909694c40b05c17cf03e1e2c30fc0c961b90abfed01",
+   "size": 22582
   },
   {
    "name": "app.ico",
@@ -34,5 +34,5 @@
    "size": 19272
   }
  ],
- "label": "v0.88"
+ "label": "v0.89"
 }

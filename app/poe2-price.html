@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>POE2 시세 판독기 v0.88</title>
+<title>POE2 시세 판독기 v0.89</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://cdn.jsdelivr.net; font-src https://cdn.jsdelivr.net; img-src https: data:; media-src data:; connect-src 'self' https://poe.ninja; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css" integrity="sha384-uR1wgObmx89ZQ4VVXHdzjbDJZ1PvBK01K+E3GebmaBKdZ87qRJvBWPoPbzWeEd5T" crossorigin="anonymous">
@@ -318,13 +318,15 @@ a.btn{text-decoration:none;color:inherit}
 .tj-note{margin:8px 0 0;font-size:12.5px;color:var(--muted)}
 .tj-warn{margin:0;font-size:13px;color:var(--warn)}
 .tlist{border-top:1px solid var(--line);padding-top:10px;font-size:13px}
-.tlist ul{list-style:none;margin:8px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:4px 16px}
-.tlist li{display:flex;gap:8px;align-items:baseline;min-width:0}
-.tlist li .k{color:var(--faint);min-width:52px}
-.tlist li .n{color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tlist > ul:not(.tplan){list-style:none;margin:8px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:4px 16px}
+.tlist > ul:not(.tplan) > li{display:flex;gap:8px;align-items:baseline;min-width:0}
+.tlist > ul:not(.tplan) > li .k{color:var(--faint);min-width:52px}
+.tlist > ul:not(.tplan) > li .n{color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tl-set{margin-top:10px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
-.tplan{margin:10px 0 0;padding:0;list-style:none;display:grid;gap:8px}
-.tplan > li{border:1px solid var(--line);border-radius:8px;background:var(--panel-2);padding:9px 12px}
+.tplan{margin:10px 0 0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:8px;align-items:start}
+.tplan > li{display:block;min-width:0;border:1px solid var(--line);border-radius:8px;background:var(--panel-2);padding:10px 12px}
+.tplan .ph .n{overflow-wrap:anywhere}
+.tplan .st li{display:inline;white-space:nowrap}
 .tplan .ph{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
 .tplan .rk{font-size:11.5px;font-weight:700;color:var(--accent);min-width:34px}
 .tplan .k{color:var(--faint);min-width:44px}
@@ -358,7 +360,7 @@ body.tgt-flash .tgt{animation:tflash 1.2s ease-out 2}
 </head>
 <body>
 <header class="bar">
-  <div class="brand"><svg class="i" viewBox="0 0 24 24" style="color:var(--accent)"><path d="M12 2 4 7v10l8 5 8-5V7z"/><path d="m12 7 4 2.5v5L12 17l-4-2.5v-5z"/></svg>POE2 시세 판독기<span class="ver" id="verLbl">v0.88</span><button class="chgbtn" id="chgBtn" type="button">업데이트 내역 보기</button></div>
+  <div class="brand"><svg class="i" viewBox="0 0 24 24" style="color:var(--accent)"><path d="M12 2 4 7v10l8 5 8-5V7z"/><path d="m12 7 4 2.5v5L12 17l-4-2.5v-5z"/></svg>POE2 시세 판독기<span class="ver" id="verLbl">v0.89</span><button class="chgbtn" id="chgBtn" type="button">업데이트 내역 보기</button></div>
   <label class="field">리그 <select id="league" aria-label="리그 선택"><option>불러오는 중…</option></select></label>
   <span class="clipchip" id="clipchip" title="게임에서 Ctrl+C로 복사한 아이템을 자동으로 받아요">Ctrl+C 자동 받기</span>
   <button class="btn conn" id="connBtn" type="button"><span class="dot" id="connDot"></span><span id="connLabel">카카오 로그인 연결</span></button>
@@ -2199,6 +2201,7 @@ drawTgt();
 
 /* ---------- 업데이트 내역 ([업데이트 내역 보기] 버튼) ---------- */
 var CHANGES = [
+  ['v0.89', '2026-12-20', ['장비 계획 칸이 글자가 세로로 쪼개져 깨지던 것 고침 (부위 카드 안의 옵션·버튼이 가로로 정상 배치)']],
   ['v0.88', '2026-12-20', ['희귀 부위 장비 계획: 인게임 시장 「능력치 빠른 검색」에 쓰는 이름(생명력 최대치 총, 화염 저항 총, 원소 저항력 총 등)을 버튼으로 복사하고 최소값(목표의 80%)을 함께 보여 줌']],
   ['v0.87', '2026-12-20', ['빌드 목표 장비 칸이 부위별 장비 계획으로 바뀜: 지금 착용 장비가 목표의 몇 %인지, 어떤 옵션이 모자란지, 목표에서 먼 부위부터 1순위·2순위로', '고유 부위: 「시장 검색어 복사」로 인게임 시장(/) 검색창에 붙여 넣을 「이름 베이스」를 복사', '희귀 부위: 인게임 시장에서 고를 아이템 유형과 능력치 필터·최소 수치(목표의 80%)를 글로 보여 줌', '「웹 거래소에서 찾기」(목표 옵션 80% 이상), 「상인 검색 글자 복사」(상인·보관함 Ctrl+F 검색창용)', '「내 캐릭터 수치」에 저항을 넣으면 모자란 저항을 위에 보여 줌']],
   ['v0.86', '2026-12-20', ['착용 장비·빌드 목표 장비·내 캐릭터 수치·캐릭터 레벨을 이 PC 파일에도 저장해서, 업데이트로 다시 켜져도 사라지지 않음 (예전엔 다시 켜질 때 주소 번호가 바뀌면 안 보였음)', '이전 버전에서 저장해 둔 것은 그 저장분이 남아 있는 화면으로 열릴 때 파일로 옮겨짐']],
@@ -2387,7 +2390,7 @@ function render(m, silent){
   });
   bindFix();
   if (liveKey) startLive(it, m.base, liveKey, silent); else { live.key = null; live.item = null; clearTimeout(live.timer); live.token++; }
-  document.title = it.ko + (main ? ' · ' + fmt(main.value) + ' ' + cur : '') + ' | POE2 시세 v0.88';
+  document.title = it.ko + (main ? ' · ' + fmt(main.value) + ' ' + cur : '') + ' | POE2 시세 v0.89';
   if (!silent && main) addHistory(it, m.base || main.baseType, main);
 }
 
@@ -2762,7 +2765,7 @@ $('quitBtn').addEventListener('click', function(){
     tokenLost = true; clearInterval(clip.timer); lwStop();
     document.body.innerHTML = '<section class="gate"><div class="gate-card" style="text-align:center"><h1>프로그램을 껐어요</h1>' +
       '<p class="lead" style="margin:0">다시 켜려면 바탕화면이나 시작 메뉴의 <b>POE2 시세 대시보드</b>를 실행하세요. 이 탭은 닫아도 돼요.</p></div></section>';
-    document.title = 'POE2 시세 판독기 v0.88 (꺼짐)';
+    document.title = 'POE2 시세 판독기 v0.89 (꺼짐)';
   });
 });
 var TEST_Q = JSON.stringify({ query: { status: { option: 'online' }, type: '신성한 오브' }, sort: { price: 'asc' } });
