@@ -1,18 +1,18 @@
 {
- "version": "v33",
+ "version": "v34",
  "date": "2026-12-20",
- "notes": "- 장비 계획 접기·펴기 (간단히 보기 / 옵션까지 펼쳐 보기)",
+ "notes": "- 장비 계획: 옵션 다 보여 주기, 목표 템 옵션 전체(고유 효과 포함)와 내 템 비교",
  "files": [
   {
    "name": "poe2-price.html",
    "path": "app/poe2-price.html",
-   "sha256": "4ebef30bc0959be474b3e41b9976116bb36110112a5f680f30fa13d6404f8edd",
-   "size": 544231
+   "sha256": "6dcf2397249c9337572697e12cfc555ca9b70b383c76d3c67c7bec538ecbbe8f",
+   "size": 548297
   },
   {
    "name": "server.ps1",
    "path": "app/server.ps1",
-   "sha256": "e9ada47c4d2dc3b1daf4bf69e4d01adede3b28be84f79a2a3a6d0ed218924231",
+   "sha256": "b048e06d1c286b7c23ffcfe1baa7c60625fc0f6e577f4876c6d19aa557828826",
    "size": 69912
   },
   {
@@ -24,8 +24,8 @@
   {
    "name": "사용법.txt",
    "path": "app/usage.txt",
-   "sha256": "8533487f4feeb955619ec25cbf0d862e5daf46a92e93dd888b63c6dc363033ae",
-   "size": 22868
+   "sha256": "59ae02a8d14642b69a0445a7ef0aabb7b12ff243918bc312705cd740a940c740",
+   "size": 23420
   },
   {
    "name": "app.ico",
@@ -34,5 +34,5 @@
    "size": 19272
   }
  ],
- "label": "v0.90"
+ "label": "v0.91"
 }
