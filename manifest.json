@@ -1,18 +1,18 @@
 {
- "version": "v32",
+ "version": "v33",
  "date": "2026-12-20",
- "notes": "- 장비 계획 칸 글자가 세로로 깨지던 것 고침",
+ "notes": "- 장비 계획 접기·펴기 (간단히 보기 / 옵션까지 펼쳐 보기)",
  "files": [
   {
    "name": "poe2-price.html",
    "path": "app/poe2-price.html",
-   "sha256": "7c71bf79b1c75fbfe430a2b7da31ffcdb9ff3a887f983c55ede3277bd4994e7b",
-   "size": 541788
+   "sha256": "4ebef30bc0959be474b3e41b9976116bb36110112a5f680f30fa13d6404f8edd",
+   "size": 544231
   },
   {
    "name": "server.ps1",
    "path": "app/server.ps1",
-   "sha256": "4917d42f52b239b4c49229e42f5c0e3caf400e69cfc6353f4ce57340a4a9e213",
+   "sha256": "e9ada47c4d2dc3b1daf4bf69e4d01adede3b28be84f79a2a3a6d0ed218924231",
    "size": 69912
   },
   {
@@ -24,8 +24,8 @@
   {
    "name": "사용법.txt",
    "path": "app/usage.txt",
-   "sha256": "323ff877aae1c12ac5db3909694c40b05c17cf03e1e2c30fc0c961b90abfed01",
-   "size": 22582
+   "sha256": "8533487f4feeb955619ec25cbf0d862e5daf46a92e93dd888b63c6dc363033ae",
+   "size": 22868
   },
   {
    "name": "app.ico",
@@ -34,5 +34,5 @@
    "size": 19272
   }
  ],
- "label": "v0.89"
+ "label": "v0.90"
 }
