@@ -1,19 +1,19 @@
 {
- "version": "v27",
+ "version": "v28",
  "date": "2026-12-20",
- "notes": "- 착용 장비 비교를 내 캐릭터 기준으로: 목표 장비에 가까워지는지, 넘친 저항 빼기, 저항 75% 아래·능력치 부족 알림",
+ "notes": "- 상점·거래소에서 복사한 아이템 글자도 읽고, 시세 칸에 빌드 목표 대비 %를 바로 보여 줌",
  "files": [
   {
    "name": "poe2-price.html",
    "path": "app/poe2-price.html",
-   "sha256": "72ed80ec658bbcde84bd6987732c3157bd10e3faa785eb59b4a56d55d771029a",
-   "size": 522611
+   "sha256": "75e7faad848e9a40cbeda808b417d2285eb53efae32b554e0bfa06523a6f23de",
+   "size": 527222
   },
   {
    "name": "server.ps1",
    "path": "app/server.ps1",
-   "sha256": "1ba092bbb543a98a881c2f531e701336fac261144fbe5061b367a8524aed83b8",
-   "size": 66810
+   "sha256": "a50ba93ea010415e6022e0c8bc69b8ebeb970654a80443968f67846d314feeae",
+   "size": 67308
   },
   {
    "name": "stop.ps1",
@@ -24,8 +24,8 @@
   {
    "name": "사용법.txt",
    "path": "app/usage.txt",
-   "sha256": "bb8f73df198e91124ae9508af85e6633c1013c7b9db2456b84fb9dbff0c649f1",
-   "size": 20083
+   "sha256": "e7ccca4aff52d40806bf1d2fb8f79c48417b5d4f7d45f102c7f70d3f8846b381",
+   "size": 20512
   },
   {
    "name": "app.ico",
@@ -34,5 +34,5 @@
    "size": 19272
   }
  ],
- "label": "v0.84"
+ "label": "v0.85"
 }

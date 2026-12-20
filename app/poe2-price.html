@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>POE2 시세 판독기 v0.84</title>
+<title>POE2 시세 판독기 v0.85</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://cdn.jsdelivr.net; font-src https://cdn.jsdelivr.net; img-src https: data:; media-src data:; connect-src 'self' https://poe.ninja; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css" integrity="sha384-uR1wgObmx89ZQ4VVXHdzjbDJZ1PvBK01K+E3GebmaBKdZ87qRJvBWPoPbzWeEd5T" crossorigin="anonymous">
@@ -307,6 +307,9 @@ a.btn{text-decoration:none;color:inherit}
 .tj-line{font-size:14.5px}
 .tchip{font-size:14px;font-weight:700;border-radius:8px;padding:4px 10px;border:1px solid var(--line-2);background:var(--panel)}
 .tchip.hit{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.tquick{margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.tquick:empty{display:none}
+.tquick .tchip{font-size:13px;padding:2px 8px}
 .tj-rows{list-style:none;margin:10px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:4px 16px;font-size:13px}
 .tj-rows li{display:flex;gap:6px;align-items:baseline}
 .tj-rows li span:first-child{flex:1}
@@ -338,7 +341,7 @@ body.tgt-flash .tgt{animation:tflash 1.2s ease-out 2}
 </head>
 <body>
 <header class="bar">
-  <div class="brand"><svg class="i" viewBox="0 0 24 24" style="color:var(--accent)"><path d="M12 2 4 7v10l8 5 8-5V7z"/><path d="m12 7 4 2.5v5L12 17l-4-2.5v-5z"/></svg>POE2 시세 판독기<span class="ver" id="verLbl">v0.84</span><button class="chgbtn" id="chgBtn" type="button">업데이트 내역 보기</button></div>
+  <div class="brand"><svg class="i" viewBox="0 0 24 24" style="color:var(--accent)"><path d="M12 2 4 7v10l8 5 8-5V7z"/><path d="m12 7 4 2.5v5L12 17l-4-2.5v-5z"/></svg>POE2 시세 판독기<span class="ver" id="verLbl">v0.85</span><button class="chgbtn" id="chgBtn" type="button">업데이트 내역 보기</button></div>
   <label class="field">리그 <select id="league" aria-label="리그 선택"><option>불러오는 중…</option></select></label>
   <span class="clipchip" id="clipchip" title="게임에서 Ctrl+C로 복사한 아이템을 자동으로 받아요">Ctrl+C 자동 받기</span>
   <button class="btn conn" id="connBtn" type="button"><span class="dot" id="connDot"></span><span id="connLabel">카카오 로그인 연결</span></button>
@@ -816,11 +819,44 @@ body.tgt-flash .tgt{animation:tflash 1.2s ease-out 2}
     return { kind: kind, label: label, name: name, tier: tier ? +tier : null, extra: extra.trim(), lines: [] };
   }
 
+  // v0.85 상점·거래소에서 복사한 글자: 구분선(-----)도 '아이템 종류/희귀도' 줄도 없이 한 줄씩만 옴
+  //   이름 / 베이스 / 종류(활) → 속성(물리 피해: …) → 아이템 레벨 → 요구 사항 → 옵션 → 타락 → 설명 글
+  //   → 게임 Ctrl+C와 같은 묶음으로 나눠서 나머지 판독을 그대로 씀
+  var SHOP_PROP_RE = /^(퀄리티|품질|물리 피해|원소 피해|화염 피해|냉기 피해|번개 피해|카오스 피해|치명타 명중 확률|치명타 확률|초당 공격 횟수|무기 범위|재장전 시간|방어도|회피(?: 등급)?|에너지 보호막|막기 확률|정신력|충전|사용 시 충전 소모|지속시간|Quality|Physical Damage|Elemental Damage|Fire Damage|Cold Damage|Lightning Damage|Chaos Damage|Critical (?:Hit|Strike) Chance|Attacks per Second|Reload Time|Armour|Evasion(?: Rating)?|Energy Shield|Block chance|Spirit)\s*[:：]/i;
+  var SHOP_LV_RE = /^(아이템 레벨|Item Level)\s*[:：]/i, SHOP_REQ_RE = /^(요구 사항|요구사항|Requirements|Requires)(?=\s|[:：]|$)/i, SHOP_SOCK_RE = /^(홈|소켓|Sockets)\s*[:：]/i;
+  function shopSplit(lines) {
+    var L = lines.filter(Boolean), i = 0, head = [], props = [], rest = [], flav = [], flags = [], lv = null, req = null, sock = null;
+    if (L.length < 3 || L.some(function (l) { return /^-{5,}$/.test(l) || /^(?:아이템\s*)?(?:종류|희귀도)\s*[:：]|^(?:Item Class|Rarity)\s*:/i.test(l); })) return null;
+    if (!L.some(function (l) { return SHOP_LV_RE.test(l) || SHOP_REQ_RE.test(l) || SHOP_PROP_RE.test(l); })) return null;
+    while (i < L.length && head.length < 3 && !SHOP_PROP_RE.test(L[i]) && !SHOP_LV_RE.test(L[i]) && !SHOP_REQ_RE.test(L[i]) && !SHOP_SOCK_RE.test(L[i])) head.push(L[i++]);
+    for (; i < L.length; i++) {
+      var l = L[i];
+      if (flav.length || /^["“”]/.test(l)) { flav.push(l); continue; }
+      if (!rest.length && SHOP_PROP_RE.test(l)) { props.push(l); continue; }
+      if (SHOP_LV_RE.test(l)) { lv = l; continue; }
+      if (SHOP_REQ_RE.test(l)) { req = l; continue; }
+      if (SHOP_SOCK_RE.test(l)) { sock = l; continue; }
+      if (FLAG_RE.test(l)) { flags.push(l); continue; }
+      rest.push(l);
+    }
+    var cls = '', last = head[head.length - 1] || '';
+    if (head.length >= 2 && gearGroup(last) && (head.length >= 3 || !/\s/.test(last))) cls = head.pop();
+    var secs = [head];
+    if (props.length) secs.push(props);
+    if (req) secs.push([req]);
+    if (sock) secs.push([sock]);
+    if (lv) secs.push([lv]);
+    if (rest.length) secs.push(rest);
+    flags.forEach(function (f) { secs.push([f]); });
+    return { secs: secs, cls: cls, flav: flav, rarity: head.length >= 2 ? 'rare' : 'magic' };
+  }
   function parseItem(text) {
-    var lines = String(text || '').replace(/[﻿​-‍⁠]/g, '').replace(/ /g, ' ').split(/\r\n?|\n/).map(function (s) { return s.trim(); });
+    var lines = String(text || '').replace(/[﻿​-‍⁠]/g, '').replace(/ /g, ' ').replace(/&#34;|&quot;/g, '"').split(/\r\n?|\n/).map(function (s) { return s.trim(); });
+    var shop = shopSplit(lines);
     var secs = [[]];
     lines.forEach(function (l) { if (/^-{5,}$/.test(l)) secs.push([]); else if (l) secs[secs.length - 1].push(l); });
     secs = secs.filter(function (s) { return s.length; });
+    if (shop) secs = shop.secs;
     var it = { cls: '', rarity: 'other', rarityLabel: '', name: '', base: '', ilvl: null, req: '', sockets: '', quality: '',
       props: [], groups: [], mods: [], flags: [], flavour: [], desc: [], ok: false };
     if (!secs.length) return it;
@@ -862,6 +898,9 @@ body.tgt-flash .tgt{animation:tflash 1.2s ease-out 2}
       if (!seenLevel && !it.ilvl && !it.req && (it.rarity === 'currency' || it.rarity === 'other') ) { it.desc = it.desc.concat(sec); continue; }
       sec.forEach(function (l) { it.mods.push(modLine(l)); });
       modsStarted = true;
+    }
+    if (shop) {   // 상점 글자: 희귀도 줄이 없어서 이름 줄 수로 짐작 (고유는 화면 쪽에서 이름으로 다시 정함)
+      it.shop = true; it.cls = shop.cls; it.rarity = shop.rarity; it.flavour = it.flavour.concat(shop.flav);
     }
     it.ok = !!(it.name && (it.cls || it.rarityLabel || secs.length > 1));
     return it;
@@ -1930,6 +1969,14 @@ document.addEventListener('pointerdown', function unlock(){
 });
 
 function tfv(v, f){ if (f === 'lv') return '+' + v; if (f === 'pct' || f === 'ppct') return fmt(v) + '%'; return fmt(Math.round(v)); }
+// v0.85 시세 칸 이름 아래에 빌드 목표 판정을 짧게 (상점에서 템을 볼 때 바로 보이게)
+function tquickHtml(){
+  var j = typeof tstate !== 'undefined' && tstate ? tstate.judge : null; if (!j) return '';
+  var label = C.GROUP_KO[j.g] || j.g;
+  if (j.none) return '<span class="mut">빌드 목표에 ' + esc(label) + ' 장비가 없어요</span>';
+  if (!j.r || j.r.pct == null) return '';
+  return '<span class="tchip' + (j.hit ? ' hit' : '') + '">' + (j.hit ? '목표급!' : '목표의 ' + j.r.pct + '%') + '</span><span>빌드 목표 ' + esc(label) + '(' + esc(tgtName(j.t)) + ') 대비' + (j.r.same ? ' · 같은 고유 아이템' : '') + '</span>';
+}
 function judgeHtml(){
   var j = tstate.judge; if (!j) return '';
   var label = C.GROUP_KO[j.g] || j.g;
@@ -1949,6 +1996,7 @@ function judgeHtml(){
 }
 function drawTgt(){
   applyVol();
+  var tq = $('tquick'); if (tq) tq.innerHTML = tquickHtml();
   var box = $('tgtBody'); if (!box) return;
   var bb = $('bulkBtn'); if (bb) { bb.classList.toggle('primary', bulk.on); bb.setAttribute('aria-pressed', bulk.on ? 'true' : 'false'); bb.textContent = bulk.on ? '연속 저장 끄기' : '착용 장비 한번에 저장'; }
   var h = '';
@@ -1989,6 +2037,7 @@ drawTgt();
 
 /* ---------- 업데이트 내역 ([업데이트 내역 보기] 버튼) ---------- */
 var CHANGES = [
+  ['v0.85', '2026-12-20', ['상점·거래소에서 복사한 글자(구분선·희귀도 줄 없이 한 줄씩 오는 것)도 아이템으로 읽음', '시세 칸 아이템 이름 아래에 빌드 목표 장비 대비 몇 %인지 바로 보여 줌 (목표급이면 「목표급!」)']],
   ['v0.84', '2026-12-20', ['착용 장비와 비교: 수치가 높은 쪽이 아니라 내 캐릭터 기준으로 판정', '목표 장비가 있는 부위는 목표에 얼마나 가까워지는지로 판정 (목표보다 높은 수치는 목표만큼만 셈)', '「내 캐릭터 수치」에 저항·능력치를 넣으면 75% 넘친 저항은 점수에서 빼고, 75% 아래로 떨어지거나 요구 능력치가 모자라면 알려 줌 (저장한 다른 장비를 못 끼게 되는 것도)', 'Path of Building 코드로 내 착용 장비를 저장할 때 코드에 저항·능력치가 있으면 자동으로 채움']],
   ['v0.83', '2026-12-19', ['희귀·마법 템 시세 칸: 맨 위 "옵션이 비슷한 매물" 아래에 "이 베이스에서 비싸게 팔리는 옵션"을 따로 보여 줌 (같은 베이스 3일 내 가장 비싼 매물 10개에 많이 붙은 옵션, 평균 수치, 내 템에도 있으면 표시)', '이 검색은 내 템 검색이 끝난 뒤 뒤에서 하고, 새 템을 복사하거나 요청 한도가 빠듯하면 양보함 (같은 베이스는 10분 동안 다시 안 찾음)']],
   ['v0.82', '2026-12-19', ['카카오 거래소와의 연결을 끊지 않고 이어 둬서, 매물을 받을 때마다 새로 연결하던 시간(0.2~0.5초)을 아낌']],
@@ -2082,6 +2131,8 @@ function handleText(txt){
     if (!b) Object.keys(cats).forEach(function(k){ if (k.length > b.length && bn.indexOf(k) >= 0) b = k; });
     if (b) { it.cls = C.pobClass(b, cats); var gk = C.GROUP_KO[C.gearGroup(it.cls)]; if (gk) it.cls = gk; }   // 화면엔 한글 부위 이름
   }
+  // 상점에서 복사한 글자는 희귀도 줄이 없음 → 고유 이름이면 고유로
+  if (it && it.ok && it.shop) { var m0 = null; try { m0 = C.matchLines(lines, IDX); } catch (e) {} if (m0 && m0.kind === 'unique') it.rarity = 'unique'; }
   state.item = it; state.itemText = String(txt).slice(0, 20000);
   runMatch(lines, 'text');
   if (bulk.on && it && C.isGear(it)) bulkSave(it, state.itemText);
@@ -2125,7 +2176,7 @@ function render(m, silent){
   var it = m.item, L = C.lookup(m, mk), main = L && L.main;
   var head = '<div class="item-head">' + (main && /^https:\/\//.test(main.icon || '') ? '<img src="' + esc(main.icon) + '" alt="" loading="lazy">' : '') +
     '<div><div class="item-name' + (it.kind === 'unique' ? '' : ' plain') + '">' + esc(it.ko) + '</div>' +
-    '<div class="item-sub">' + esc(it.en || '영문명 미확인') + (it.kind === 'unique' ? ' · ' + esc(m.base ? (IDX.koByEn[m.base] || m.base) : '베이스 미확인') : '') + '</div></div></div>';
+    '<div class="item-sub">' + esc(it.en || '영문명 미확인') + (it.kind === 'unique' ? ' · ' + esc(m.base ? (IDX.koByEn[m.base] || m.base) : '베이스 미확인') : '') + '</div><div class="tquick" id="tquick">' + tquickHtml() + '</div></div></div>';
   var body = '';
   if (!mk.at) {
     body = '<div class="note"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg><span>아직 시세를 받지 못했어요. 위쪽 상태를 확인해 주세요.</span></div>';
@@ -2171,7 +2222,7 @@ function render(m, silent){
   });
   bindFix();
   if (liveKey) startLive(it, m.base, liveKey, silent); else { live.key = null; live.item = null; clearTimeout(live.timer); live.token++; }
-  document.title = it.ko + (main ? ' · ' + fmt(main.value) + ' ' + cur : '') + ' | POE2 시세 v0.84';
+  document.title = it.ko + (main ? ' · ' + fmt(main.value) + ' ' + cur : '') + ' | POE2 시세 v0.85';
   if (!silent && main) addHistory(it, m.base || main.baseType, main);
 }
 
@@ -2546,7 +2597,7 @@ $('quitBtn').addEventListener('click', function(){
     tokenLost = true; clearInterval(clip.timer); lwStop();
     document.body.innerHTML = '<section class="gate"><div class="gate-card" style="text-align:center"><h1>프로그램을 껐어요</h1>' +
       '<p class="lead" style="margin:0">다시 켜려면 바탕화면이나 시작 메뉴의 <b>POE2 시세 대시보드</b>를 실행하세요. 이 탭은 닫아도 돼요.</p></div></section>';
-    document.title = 'POE2 시세 판독기 v0.84 (꺼짐)';
+    document.title = 'POE2 시세 판독기 v0.85 (꺼짐)';
   });
 });
 var TEST_Q = JSON.stringify({ query: { status: { option: 'online' }, type: '신성한 오브' }, sort: { price: 'asc' } });

@@ -5,8 +5,8 @@
 # -Hidden: 바탕화면 바로가기로 켤 때(검은 창 없이). 오류는 알림 창으로, 기록은 %LOCALAPPDATA%\POE2시세대시보드\logs 에 남깁니다.
 param([switch]$Hidden, [int]$ReloadFrom = 0)   # -ReloadFrom: 자동 업데이트로 다시 켤 때 이전 포트. 같은 포트면 기존 화면이 스스로 새로고침하므로 새 창을 안 엶
 $ErrorActionPreference = 'Stop'
-$appVer = 'v0.84'   # 화면에 보이는 버전
-$appBuild = 27      # 업데이트 비교용 정수(manifest.version = v<build>), 올리기만 할 것
+$appVer = 'v0.85'   # 화면에 보이는 버전
+$appBuild = 28      # 업데이트 비교용 정수(manifest.version = v<build>), 올리기만 할 것
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 # v0.80 거래소 속도: POST 할 때 '100-continue' 답을 0.35초 기다리던 것과 작은 패킷 묶어 보내기(Nagle)를 끔
 [Net.ServicePointManager]::Expect100Continue = $false
@@ -812,6 +812,8 @@ function Clip-Kind([string]$t) {
   $sep = $t -match '(?m)^\s*-{5,}\s*$'
   $key = $t -match '(희귀도|아이템\s*종류|Rarity|Item\s*Class)\s*[:：]'
   if (($sep -and $lines.Count -ge 3) -or ($key -and $lines.Count -ge 2)) { return 'item' }
+  # v0.85 상점·거래소에서 복사한 글자: 구분선·희귀도 줄 없이 이름부터 한 줄씩 옴 → 아이템 레벨/요구 사항/속성 줄로 판별
+  if ($lines.Count -ge 3 -and $lines.Count -le 80 -and $t -match '(?m)^\s*(아이템 레벨|Item Level)\s*[:：]\s*\d' -and $t -match '(?m)^\s*(요구 사항|요구사항|Requires|Requirements|퀄리티|물리 피해|방어도|회피|에너지 보호막|Quality|Physical Damage|Armour|Evasion|Energy Shield)\b') { return 'item' }
   if ($sep -or $key) { return 'near' }
   return 'other'
 }
