@@ -5,8 +5,8 @@
 # -Hidden: 바탕화면 바로가기로 켤 때(검은 창 없이). 오류는 알림 창으로, 기록은 %LOCALAPPDATA%\POE2시세대시보드\logs 에 남깁니다.
 param([switch]$Hidden, [int]$ReloadFrom = 0)   # -ReloadFrom: 자동 업데이트로 다시 켤 때 이전 포트. 같은 포트면 기존 화면이 스스로 새로고침하므로 새 창을 안 엶
 $ErrorActionPreference = 'Stop'
-$appVer = 'v0.85'   # 화면에 보이는 버전
-$appBuild = 28      # 업데이트 비교용 정수(manifest.version = v<build>), 올리기만 할 것
+$appVer = 'v0.86'   # 화면에 보이는 버전
+$appBuild = 29      # 업데이트 비교용 정수(manifest.version = v<build>), 올리기만 할 것
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 # v0.80 거래소 속도: POST 할 때 '100-continue' 답을 0.35초 기다리던 것과 작은 패킷 묶어 보내기(Nagle)를 끔
 [Net.ServicePointManager]::Expect100Continue = $false
@@ -75,7 +75,7 @@ Write-Host ''
 $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
 function Rand-Hex([int]$n) { $b = New-Object byte[] $n; $rng.GetBytes($b); return (-join ($b | ForEach-Object { $_.ToString('x2') })) }
 $token = Rand-Hex 32   # 이번 실행 전용 열쇠. 대시보드 화면에만 심어서 넘겨 줌
-$htmlBytes = (New-Object System.Text.UTF8Encoding($false)).GetBytes(([IO.File]::ReadAllText($htmlPath, [Text.Encoding]::UTF8)).Replace('__POE2_TOKEN__', $token))
+$htmlText = ([IO.File]::ReadAllText($htmlPath, [Text.Encoding]::UTF8)).Replace('__POE2_TOKEN__', $token)   # v0.86: 저장 자료는 화면을 줄 때마다 넣음(Page-Bytes)
 if ($ReloadFrom -ne $port) { Start-Process $url }
 
 function Send($ctx, [int]$code, [string]$type, [byte[]]$bytes) {
@@ -104,6 +104,30 @@ $sessFile = Join-Path $dataDir 'kakao_session.dat'
 $oldSessFile = Join-Path $root 'kakao_session.dat'   # v5까지 쓰던 자리 (켤 때 옮기고 지움)
 $sessDays = 30
 $memSess = $null
+# v0.86 저장 자료(착용 장비·빌드 목표·내 캐릭터 수치 등)를 이 PC 파일에도 남김.
+# 브라우저 저장 공간은 주소(포트)마다 따로라서, 업데이트로 다시 켜질 때 포트가 바뀌면 안 보이던 문제를 막음.
+$storeFile = Join-Path $dataDir 'saved.json'
+$storeKeyRe = '^poe2price\.[A-Za-z0-9_.]{1,40}$'
+$store = @{}
+try {
+  if (Test-Path -LiteralPath $storeFile) {
+    $so = [IO.File]::ReadAllText($storeFile, [Text.Encoding]::UTF8) | ConvertFrom-Json
+    foreach ($sp in $so.PSObject.Properties) { if ($sp.Name -cmatch $storeKeyRe -and $sp.Value -is [string]) { $store[$sp.Name] = $sp.Value } }
+  }
+} catch { Write-Host '  저장 자료 파일(saved.json)을 읽지 못했어요. 이 브라우저에 남은 저장분을 씁니다.' -ForegroundColor Yellow }
+function Save-Store {
+  if (-not (Test-Path -LiteralPath $dataDir)) { New-Item -ItemType Directory -Force -Path $dataDir | Out-Null }
+  $tmp = $storeFile + '.tmp'
+  [IO.File]::WriteAllText($tmp, (ConvertTo-Json $store -Compress), (New-Object System.Text.UTF8Encoding($false)))
+  if (Test-Path -LiteralPath $storeFile) { Copy-Item -LiteralPath $storeFile -Destination ($storeFile + '.bak') -Force }
+  Move-Item -LiteralPath $tmp -Destination $storeFile -Force
+}
+function Page-Bytes {
+  $js = '{}'
+  if ($store.Count -gt 0) { $js = ConvertTo-Json $store -Compress }
+  $b64 = [Convert]::ToBase64String((New-Object System.Text.UTF8Encoding($false)).GetBytes($js))
+  return ,((New-Object System.Text.UTF8Encoding($false)).GetBytes($htmlText.Replace('__POE2_STORE__', $b64)))
+}
 $knownSecrets = @()
 $entConst = 'POE2-price-dashboard/kakao-session/v2'
 $tradeBase = 'https://poe.kakaogames.com/api/trade2/'
@@ -929,7 +953,7 @@ try {
       if ($path.StartsWith('/api/') -and -not (Is-OwnPage $ctx)) { Send $ctx 403 'application/json; charset=utf-8' $utf8.GetBytes('{"ok":false,"error":"token"}'); continue }
       if ($path.StartsWith('/api/')) { $lastActive = Get-Date }
       if ($path -eq '/' -or $path -eq '/index.html' -or $path -eq '/poe2-price.html') {
-        Send $ctx 200 'text/html; charset=utf-8' $htmlBytes
+        Send $ctx 200 'text/html; charset=utf-8' (Page-Bytes)
       }
       elseif ($path -eq '/api/quit' -and $ctx.Request.HttpMethod -eq 'POST') {
         Send $ctx 200 'application/json; charset=utf-8' $utf8.GetBytes('{"ok":true}')
@@ -1003,6 +1027,20 @@ try {
           Send $ctx 200 $J $utf8.GetBytes($out)
         }
         else { Send $ctx 404 $J $utf8.GetBytes('{"error":"not found"}') }
+      }
+      elseif ($path -eq '/api/store' -and $ctx.Request.HttpMethod -eq 'POST') {
+        # v0.86 저장 자료 한 칸 저장/지우기: { key: 'poe2price.…', value: 글자 또는 null }
+        $ok = $false
+        if ($ctx.Request.ContentLength64 -le 4194304) {
+          $sr = New-Object IO.StreamReader($ctx.Request.InputStream, [Text.Encoding]::UTF8); $bt = $sr.ReadToEnd(); $sr.Close()
+          $b = $null; try { $b = $bt | ConvertFrom-Json } catch {}
+          if ($b -and ([string]$b.key) -cmatch $storeKeyRe) {
+            $k = [string]$b.key
+            if ($null -eq $b.value) { $store.Remove($k) } elseif ($b.value -is [string]) { $store[$k] = [string]$b.value }
+            try { Save-Store; $ok = $true } catch { Write-Host ("  저장 자료를 파일에 쓰지 못했어요: {0}" -f $_.Exception.Message) -ForegroundColor Yellow }
+          }
+        }
+        Send $ctx 200 'application/json; charset=utf-8' $utf8.GetBytes($(if ($ok) { '{"ok":true}' } else { '{"ok":false}' }))
       }
       elseif ($path -eq '/api/update/check' -and $ctx.Request.HttpMethod -eq 'GET') {
         $out = $null

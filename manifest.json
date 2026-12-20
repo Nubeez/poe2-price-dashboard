@@ -1,19 +1,19 @@
 {
- "version": "v28",
+ "version": "v29",
  "date": "2026-12-20",
- "notes": "- 상점·거래소에서 복사한 아이템 글자도 읽고, 시세 칸에 빌드 목표 대비 %를 바로 보여 줌",
+ "notes": "- 착용 장비·빌드 목표·내 캐릭터 수치를 PC 파일에도 저장해서 업데이트해도 안 사라짐",
  "files": [
   {
    "name": "poe2-price.html",
    "path": "app/poe2-price.html",
-   "sha256": "75e7faad848e9a40cbeda808b417d2285eb53efae32b554e0bfa06523a6f23de",
-   "size": 527222
+   "sha256": "5ff4e8b825782b6dddef43808b12d2634f67e3cae7fd47c67bfb88d874df710b",
+   "size": 529920
   },
   {
    "name": "server.ps1",
    "path": "app/server.ps1",
-   "sha256": "a50ba93ea010415e6022e0c8bc69b8ebeb970654a80443968f67846d314feeae",
-   "size": 67308
+   "sha256": "48de8d8ffad800d6109e6166aa20b25fdad1f0eca7e11518c312714f39841f96",
+   "size": 69912
   },
   {
    "name": "stop.ps1",
@@ -24,8 +24,8 @@
   {
    "name": "사용법.txt",
    "path": "app/usage.txt",
-   "sha256": "e7ccca4aff52d40806bf1d2fb8f79c48417b5d4f7d45f102c7f70d3f8846b381",
-   "size": 20512
+   "sha256": "0a2feeba57e6b2c4f4a333eb5f254625ffbfb7e13e54920781634dae29617f08",
+   "size": 21064
   },
   {
    "name": "app.ico",
@@ -34,5 +34,5 @@
    "size": 19272
   }
  ],
- "label": "v0.85"
+ "label": "v0.86"
 }

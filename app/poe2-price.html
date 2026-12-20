@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>POE2 시세 판독기 v0.85</title>
+<title>POE2 시세 판독기 v0.86</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://cdn.jsdelivr.net; font-src https://cdn.jsdelivr.net; img-src https: data:; media-src data:; connect-src 'self' https://poe.ninja; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css" integrity="sha384-uR1wgObmx89ZQ4VVXHdzjbDJZ1PvBK01K+E3GebmaBKdZ87qRJvBWPoPbzWeEd5T" crossorigin="anonymous">
@@ -341,7 +341,7 @@ body.tgt-flash .tgt{animation:tflash 1.2s ease-out 2}
 </head>
 <body>
 <header class="bar">
-  <div class="brand"><svg class="i" viewBox="0 0 24 24" style="color:var(--accent)"><path d="M12 2 4 7v10l8 5 8-5V7z"/><path d="m12 7 4 2.5v5L12 17l-4-2.5v-5z"/></svg>POE2 시세 판독기<span class="ver" id="verLbl">v0.85</span><button class="chgbtn" id="chgBtn" type="button">업데이트 내역 보기</button></div>
+  <div class="brand"><svg class="i" viewBox="0 0 24 24" style="color:var(--accent)"><path d="M12 2 4 7v10l8 5 8-5V7z"/><path d="m12 7 4 2.5v5L12 17l-4-2.5v-5z"/></svg>POE2 시세 판독기<span class="ver" id="verLbl">v0.86</span><button class="chgbtn" id="chgBtn" type="button">업데이트 내역 보기</button></div>
   <label class="field">리그 <select id="league" aria-label="리그 선택"><option>불러오는 중…</option></select></label>
   <span class="clipchip" id="clipchip" title="게임에서 Ctrl+C로 복사한 아이템을 자동으로 받아요">Ctrl+C 자동 받기</span>
   <button class="btn conn" id="connBtn" type="button"><span class="dot" id="connDot"></span><span id="connLabel">카카오 로그인 연결</span></button>
@@ -1414,6 +1414,36 @@ var viaLocal = /^https?:$/.test(location.protocol) && /^(localhost|127\.0\.0\.1)
 // 실행 창이 이 화면에만 심어 주는 이번 실행 전용 열쇠. 다른 사이트는 이 값을 몰라서 /api 를 부를 수 없어요.
 var TOKEN = '__POE2_TOKEN__';
 function apiHeaders(extra){ var h = { 'X-Poe2-Token': TOKEN }; for (var k in extra || {}) h[k] = extra[k]; return h; }
+/* v0.86 저장 자료(착용 장비·빌드 목표·내 캐릭터 수치·캐릭터 레벨 등)를 이 PC 파일에도 남김
+   (%LOCALAPPDATA%\POE2시세대시보드\saved.json). 브라우저 저장 공간은 주소(포트)마다 따로라서,
+   업데이트로 다시 켜질 때 포트가 바뀌면 저장한 게 안 보이던 문제를 막음. 파일이 기준. */
+var STORE_B64 = '__POE2_STORE__';
+(function(){
+  if (!viaLocal || STORE_B64.indexOf('__') === 0) return;   // 실행 창 없이 연 화면이면 그대로
+  var LS = null; try { LS = window.localStorage; } catch (e) {}
+  if (!LS) return;
+  var file = null;
+  try { file = JSON.parse(decodeURIComponent(escape(atob(STORE_B64)))); } catch (e) { return; }
+  if (!file || typeof file !== 'object') return;
+  var KEY_RE = /^poe2price\.[A-Za-z0-9_.]{1,40}$/, timers = {}, pend = {};
+  function send(k, keep){
+    var v = pend[k]; delete pend[k]; delete timers[k];
+    fetch('/api/store', { method: 'POST', cache: 'no-store', keepalive: !!keep && (v == null || v.length < 60000), headers: apiHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify({ key: k, value: v }) }).catch(function(){});
+  }
+  function queue(k, v){ pend[k] = v; clearTimeout(timers[k]); timers[k] = setTimeout(function(){ send(k); }, 300); }
+  var own = Object.prototype.hasOwnProperty;
+  // 파일 → 이 브라우저
+  Object.keys(file).forEach(function(k){ if (KEY_RE.test(k) && typeof file[k] === 'string') { try { LS.setItem(k, file[k]); } catch (e) {} } });
+  // 파일엔 없고 이 브라우저에만 남은 예전 저장분 → 파일로 옮김
+  var old = [];
+  for (var i = 0; i < LS.length; i++) { var k0 = LS.key(i); if (KEY_RE.test(k0) && !own.call(file, k0)) old.push(k0); }
+  old.forEach(function(k){ queue(k, LS.getItem(k)); });
+  // 앞으로 저장·지울 때마다 파일에도
+  var P = Storage.prototype, set0 = P.setItem, rem0 = P.removeItem;
+  P.setItem = function(k, v){ set0.call(this, k, v); if (this === LS && KEY_RE.test(String(k))) queue(String(k), String(v)); };
+  P.removeItem = function(k){ rem0.call(this, k); if (this === LS && KEY_RE.test(String(k))) queue(String(k), null); };
+  window.addEventListener('pagehide', function(){ Object.keys(pend).forEach(function(k){ clearTimeout(timers[k]); send(k, true); }); });
+})();
 var tokenLost = false;
 function onTokenLost(){
   if (tokenLost) return; tokenLost = true;
@@ -2037,6 +2067,7 @@ drawTgt();
 
 /* ---------- 업데이트 내역 ([업데이트 내역 보기] 버튼) ---------- */
 var CHANGES = [
+  ['v0.86', '2026-12-20', ['착용 장비·빌드 목표 장비·내 캐릭터 수치·캐릭터 레벨을 이 PC 파일에도 저장해서, 업데이트로 다시 켜져도 사라지지 않음 (예전엔 다시 켜질 때 주소 번호가 바뀌면 안 보였음)', '이전 버전에서 저장해 둔 것은 그 저장분이 남아 있는 화면으로 열릴 때 파일로 옮겨짐']],
   ['v0.85', '2026-12-20', ['상점·거래소에서 복사한 글자(구분선·희귀도 줄 없이 한 줄씩 오는 것)도 아이템으로 읽음', '시세 칸 아이템 이름 아래에 빌드 목표 장비 대비 몇 %인지 바로 보여 줌 (목표급이면 「목표급!」)']],
   ['v0.84', '2026-12-20', ['착용 장비와 비교: 수치가 높은 쪽이 아니라 내 캐릭터 기준으로 판정', '목표 장비가 있는 부위는 목표에 얼마나 가까워지는지로 판정 (목표보다 높은 수치는 목표만큼만 셈)', '「내 캐릭터 수치」에 저항·능력치를 넣으면 75% 넘친 저항은 점수에서 빼고, 75% 아래로 떨어지거나 요구 능력치가 모자라면 알려 줌 (저장한 다른 장비를 못 끼게 되는 것도)', 'Path of Building 코드로 내 착용 장비를 저장할 때 코드에 저항·능력치가 있으면 자동으로 채움']],
   ['v0.83', '2026-12-19', ['희귀·마법 템 시세 칸: 맨 위 "옵션이 비슷한 매물" 아래에 "이 베이스에서 비싸게 팔리는 옵션"을 따로 보여 줌 (같은 베이스 3일 내 가장 비싼 매물 10개에 많이 붙은 옵션, 평균 수치, 내 템에도 있으면 표시)', '이 검색은 내 템 검색이 끝난 뒤 뒤에서 하고, 새 템을 복사하거나 요청 한도가 빠듯하면 양보함 (같은 베이스는 10분 동안 다시 안 찾음)']],
@@ -2222,7 +2253,7 @@ function render(m, silent){
   });
   bindFix();
   if (liveKey) startLive(it, m.base, liveKey, silent); else { live.key = null; live.item = null; clearTimeout(live.timer); live.token++; }
-  document.title = it.ko + (main ? ' · ' + fmt(main.value) + ' ' + cur : '') + ' | POE2 시세 v0.85';
+  document.title = it.ko + (main ? ' · ' + fmt(main.value) + ' ' + cur : '') + ' | POE2 시세 v0.86';
   if (!silent && main) addHistory(it, m.base || main.baseType, main);
 }
 
@@ -2597,7 +2628,7 @@ $('quitBtn').addEventListener('click', function(){
     tokenLost = true; clearInterval(clip.timer); lwStop();
     document.body.innerHTML = '<section class="gate"><div class="gate-card" style="text-align:center"><h1>프로그램을 껐어요</h1>' +
       '<p class="lead" style="margin:0">다시 켜려면 바탕화면이나 시작 메뉴의 <b>POE2 시세 대시보드</b>를 실행하세요. 이 탭은 닫아도 돼요.</p></div></section>';
-    document.title = 'POE2 시세 판독기 v0.85 (꺼짐)';
+    document.title = 'POE2 시세 판독기 v0.86 (꺼짐)';
   });
 });
 var TEST_Q = JSON.stringify({ query: { status: { option: 'online' }, type: '신성한 오브' }, sort: { price: 'asc' } });
