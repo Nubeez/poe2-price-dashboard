@@ -1,18 +1,18 @@
 {
- "version": "v29",
+ "version": "v30",
  "date": "2026-12-20",
- "notes": "- 착용 장비·빌드 목표·내 캐릭터 수치를 PC 파일에도 저장해서 업데이트해도 안 사라짐",
+ "notes": "- 빌드 목표 장비 칸이 부위별 장비 계획으로: 모자란 옵션, 바꿀 순서, 인게임 시장 검색어·필터, 웹 거래소 찾기",
  "files": [
   {
    "name": "poe2-price.html",
    "path": "app/poe2-price.html",
-   "sha256": "5ff4e8b825782b6dddef43808b12d2634f67e3cae7fd47c67bfb88d874df710b",
-   "size": 529920
+   "sha256": "d58ff64ed2d9806917169e6c2f9a8670b3e525d073da992a4d1ad7085107fe0d",
+   "size": 539526
   },
   {
    "name": "server.ps1",
    "path": "app/server.ps1",
-   "sha256": "48de8d8ffad800d6109e6166aa20b25fdad1f0eca7e11518c312714f39841f96",
+   "sha256": "72a2dc10d27db5b70547723bf6820973eb415eed96da4985d6a6c41dd8dc2c8d",
    "size": 69912
   },
   {
@@ -24,8 +24,8 @@
   {
    "name": "사용법.txt",
    "path": "app/usage.txt",
-   "sha256": "0a2feeba57e6b2c4f4a333eb5f254625ffbfb7e13e54920781634dae29617f08",
-   "size": 21064
+   "sha256": "74c3f8c87f5122485e0f542a3af2834fdc7dc782773ff684e32abc3cdfe7f225",
+   "size": 22118
   },
   {
    "name": "app.ico",
@@ -34,5 +34,5 @@
    "size": 19272
   }
  ],
- "label": "v0.86"
+ "label": "v0.87"
 }
