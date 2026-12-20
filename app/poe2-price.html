@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>POE2 시세 판독기 v0.87</title>
+<title>POE2 시세 판독기 v0.88</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://cdn.jsdelivr.net; font-src https://cdn.jsdelivr.net; img-src https: data:; media-src data:; connect-src 'self' https://poe.ninja; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css" integrity="sha384-uR1wgObmx89ZQ4VVXHdzjbDJZ1PvBK01K+E3GebmaBKdZ87qRJvBWPoPbzWeEd5T" crossorigin="anonymous">
@@ -336,6 +336,8 @@ a.btn{text-decoration:none;color:inherit}
 .tplan .pa{margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .tplan .pa .mut{font-size:12px}
 .tplan .mk{margin:6px 0 0;font-size:12.5px;color:var(--muted)} .tplan .mk b{color:var(--text);font-weight:600}
+.tplan .mchips{margin-top:6px;display:flex;flex-wrap:wrap;gap:6px}
+.tplan .mchips .btn b{color:var(--accent)}
 .tres{margin:10px 0 0;font-size:13px;color:var(--muted);display:flex;gap:4px 14px;flex-wrap:wrap}
 .tres b.no{color:var(--bad)} .tres b.ok{color:var(--good)}
 .tl-set select{background:var(--panel-2);border:1px solid var(--line);border-radius:7px;padding:4px 8px;color:var(--text);font-size:13px}
@@ -356,7 +358,7 @@ body.tgt-flash .tgt{animation:tflash 1.2s ease-out 2}
 </head>
 <body>
 <header class="bar">
-  <div class="brand"><svg class="i" viewBox="0 0 24 24" style="color:var(--accent)"><path d="M12 2 4 7v10l8 5 8-5V7z"/><path d="m12 7 4 2.5v5L12 17l-4-2.5v-5z"/></svg>POE2 시세 판독기<span class="ver" id="verLbl">v0.87</span><button class="chgbtn" id="chgBtn" type="button">업데이트 내역 보기</button></div>
+  <div class="brand"><svg class="i" viewBox="0 0 24 24" style="color:var(--accent)"><path d="M12 2 4 7v10l8 5 8-5V7z"/><path d="m12 7 4 2.5v5L12 17l-4-2.5v-5z"/></svg>POE2 시세 판독기<span class="ver" id="verLbl">v0.88</span><button class="chgbtn" id="chgBtn" type="button">업데이트 내역 보기</button></div>
   <label class="field">리그 <select id="league" aria-label="리그 선택"><option>불러오는 중…</option></select></label>
   <span class="clipchip" id="clipchip" title="게임에서 Ctrl+C로 복사한 아이템을 자동으로 받아요">Ctrl+C 자동 받기</span>
   <button class="btn conn" id="connBtn" type="button"><span class="dot" id="connDot"></span><span id="connLabel">카카오 로그인 연결</span></button>
@@ -2057,6 +2059,18 @@ function geRe(n){   // n 이상인 정수(최대 세 자리)에 맞는 글자 �
   for (var L = s.length + 1; L <= 3; L++) alts.push('[1-9]' + new Array(L).join('\\d'));
   return alts.length > 1 ? '(' + alts.join('|') + ')' : alts[0];
 }
+// 목표 옵션 이름 → 인게임 시장 「능력치 빠른 검색」에 뜨는 유사(합계) 옵션 이름 (2026-12-20 사용자 화면 기준)
+function marketName(label){
+  var m;
+  if (label === '최대 생명력') return '생명력 최대치 총';
+  if (label === '최대 마나') return '마나 최대치 총';
+  if ((m = /^(화염|냉기|번개|카오스) 저항$/.exec(label))) return m[1] + ' 저항 총';
+  if ((m = /^(힘|민첩|지능)$/.exec(label))) return m[1] + ' 총';
+  if (label === '이동 속도') return '이동 속도';
+  if (label === '정신력') return '정신력';
+  if (/스킬 레벨$/.test(label)) return label.replace(/^모든 /, '');
+  return '';
+}
 function planRegex(T, rows){
   if (T.rarity === 'unique') { var nm = uniqueKoOf(T.name) || T.name; return nm ? '"' + nm + '"' : ''; }
   var parts = [];
@@ -2115,8 +2129,16 @@ function planHtml(){
     var mq = '', mk = '';
     if (p.x.rarity === 'unique') mq = ((uniqueKoOf(p.x.name) || p.x.name) + ' ' + (p.x.base ? baseKo(p.x.base) : '')).trim();
     else {
-      var fl = p.rows.filter(function(r){ return r.fmt !== 'int'; }).slice(0, 4).map(function(r){ return esc(r.label) + ' <b>' + tfv(Math.max(1, Math.floor(r.t * 0.8)), r.fmt) + '</b> 이상'; });
-      if (fl.length) mk = '<p class="mk">인게임 시장: 아이템 유형 <b>' + esc(C.GROUP_KO[p.x.g] || p.x.g) + '</b> · 능력치 필터 ' + fl.join(', ') + '</p>';
+      // v0.88 인게임 시장 「능력치 빠른 검색」에 붙여 넣을 이름(유사 합계 옵션)과 최소값(목표의 80%)
+      var chips = [], resSum = 0, resN = 0;
+      p.rows.forEach(function(r){
+        var nm = marketName(r.label); if (!nm) return;
+        if (/^(화염|냉기|번개) 저항$/.test(r.label)) { resSum += r.t; resN++; }
+        chips.push({ nm: nm, min: Math.max(1, Math.floor(r.t * 0.8)), fmt: r.fmt });
+      });
+      if (resN >= 2) chips.push({ nm: '원소 저항력 총', min: Math.floor(resSum * 0.8), fmt: 'pct', alt: true });
+      if (chips.length) mk = '<div class="mk">인게임 시장: 아이템 유형 <b>' + esc(C.GROUP_KO[p.x.g] || p.x.g) + '</b> · 「능력치 빠른 검색」에 붙여 넣고 최소값을 넣으세요' +
+        '<div class="mchips">' + chips.slice(0, 6).map(function(c){ return '<button class="btn sm" type="button" data-rx="' + esc(c.nm) + '" title="' + esc(c.nm) + ' 복사">' + esc(c.nm) + ' <b>' + tfv(c.min, c.fmt) + '</b> 이상' + (c.alt ? ' <span class="mut">(저항 합계로 볼 때)</span>' : '') + '</button>'; }).join('') + '</div></div>';
     }
     var link = q && state.league ? 'https://poe.kakaogames.com/trade2/search/poe2/' + encodeURIComponent(state.league) + '?q=' + encodeURIComponent(JSON.stringify(q)) : '';
     return '<li><div class="ph"><span class="rk">' + rank + '</span><span class="k">' + esc(C.GROUP_KO[p.x.g] || p.x.g) + '</span><span class="n">' + esc(tgtName(p.x)) + '</span>' +
@@ -2129,7 +2151,7 @@ function planHtml(){
   }).join('') + '</ul>';
 }
 function copyRx(btn){
-  var t = btn.getAttribute('data-rx') || '', done = function(ok){ var o = btn.textContent; btn.textContent = ok ? '복사했어요' : '복사 못 함'; setTimeout(function(){ btn.textContent = o; }, 1500); };
+  var t = btn.getAttribute('data-rx') || '', done = function(ok){ var o = btn.innerHTML; btn.textContent = ok ? '복사했어요' : '복사 못 함'; setTimeout(function(){ btn.innerHTML = o; }, 1500); };
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function(){ done(true); }, function(){ done(false); });
   else done(false);
 }
@@ -2177,6 +2199,7 @@ drawTgt();
 
 /* ---------- 업데이트 내역 ([업데이트 내역 보기] 버튼) ---------- */
 var CHANGES = [
+  ['v0.88', '2026-12-20', ['희귀 부위 장비 계획: 인게임 시장 「능력치 빠른 검색」에 쓰는 이름(생명력 최대치 총, 화염 저항 총, 원소 저항력 총 등)을 버튼으로 복사하고 최소값(목표의 80%)을 함께 보여 줌']],
   ['v0.87', '2026-12-20', ['빌드 목표 장비 칸이 부위별 장비 계획으로 바뀜: 지금 착용 장비가 목표의 몇 %인지, 어떤 옵션이 모자란지, 목표에서 먼 부위부터 1순위·2순위로', '고유 부위: 「시장 검색어 복사」로 인게임 시장(/) 검색창에 붙여 넣을 「이름 베이스」를 복사', '희귀 부위: 인게임 시장에서 고를 아이템 유형과 능력치 필터·최소 수치(목표의 80%)를 글로 보여 줌', '「웹 거래소에서 찾기」(목표 옵션 80% 이상), 「상인 검색 글자 복사」(상인·보관함 Ctrl+F 검색창용)', '「내 캐릭터 수치」에 저항을 넣으면 모자란 저항을 위에 보여 줌']],
   ['v0.86', '2026-12-20', ['착용 장비·빌드 목표 장비·내 캐릭터 수치·캐릭터 레벨을 이 PC 파일에도 저장해서, 업데이트로 다시 켜져도 사라지지 않음 (예전엔 다시 켜질 때 주소 번호가 바뀌면 안 보였음)', '이전 버전에서 저장해 둔 것은 그 저장분이 남아 있는 화면으로 열릴 때 파일로 옮겨짐']],
   ['v0.85', '2026-12-20', ['상점·거래소에서 복사한 글자(구분선·희귀도 줄 없이 한 줄씩 오는 것)도 아이템으로 읽음', '시세 칸 아이템 이름 아래에 빌드 목표 장비 대비 몇 %인지 바로 보여 줌 (목표급이면 「목표급!」)']],
@@ -2364,7 +2387,7 @@ function render(m, silent){
   });
   bindFix();
   if (liveKey) startLive(it, m.base, liveKey, silent); else { live.key = null; live.item = null; clearTimeout(live.timer); live.token++; }
-  document.title = it.ko + (main ? ' · ' + fmt(main.value) + ' ' + cur : '') + ' | POE2 시세 v0.87';
+  document.title = it.ko + (main ? ' · ' + fmt(main.value) + ' ' + cur : '') + ' | POE2 시세 v0.88';
   if (!silent && main) addHistory(it, m.base || main.baseType, main);
 }
 
@@ -2739,7 +2762,7 @@ $('quitBtn').addEventListener('click', function(){
     tokenLost = true; clearInterval(clip.timer); lwStop();
     document.body.innerHTML = '<section class="gate"><div class="gate-card" style="text-align:center"><h1>프로그램을 껐어요</h1>' +
       '<p class="lead" style="margin:0">다시 켜려면 바탕화면이나 시작 메뉴의 <b>POE2 시세 대시보드</b>를 실행하세요. 이 탭은 닫아도 돼요.</p></div></section>';
-    document.title = 'POE2 시세 판독기 v0.87 (꺼짐)';
+    document.title = 'POE2 시세 판독기 v0.88 (꺼짐)';
   });
 });
 var TEST_Q = JSON.stringify({ query: { status: { option: 'online' }, type: '신성한 오브' }, sort: { price: 'asc' } });
