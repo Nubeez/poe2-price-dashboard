@@ -1,19 +1,19 @@
 {
- "version": "v41",
+ "version": "v42",
  "date": "2026-12-21",
- "notes": "- [지우기]·새 아이템이면 받던 거래소 검색을 바로 끊음 (v0.97에서 안 먹히던 것 고침)",
+ "notes": "- 거래소 검색 사이 쉬는 시간 1.5초 → 0.3초",
  "files": [
   {
    "name": "poe2-price.html",
    "path": "app/poe2-price.html",
-   "sha256": "66daefb0dfe99806868a585c3513a3137c06ab5a7836f9d018887edf3635d23d",
-   "size": 579191
+   "sha256": "56b3afe6759754b33f87a27a985fb6495e3441971f309c7d355770d34c38680d",
+   "size": 579459
   },
   {
    "name": "server.ps1",
    "path": "app/server.ps1",
-   "sha256": "6302bc30db5c0f2a91a3a7a4e5e39edb77457f728653936e24d4d70d8f7e8fbb",
-   "size": 77134
+   "sha256": "d55577f1833f4f4c1846bb326dc57f5bf32dcb56d0f86d9feb988659578c1522",
+   "size": 77301
   },
   {
    "name": "stop.ps1",
@@ -24,8 +24,8 @@
   {
    "name": "사용법.txt",
    "path": "app/usage.txt",
-   "sha256": "6e9f33dece63dd9a8eae694c81251f8156465e397a4ba5eae6919d3e3ab6aabe",
-   "size": 28233
+   "sha256": "dd9e17348e710993a234715a60780fb27cfc05ec20f3d19d5fa4a8000184bcad",
+   "size": 28535
   },
   {
    "name": "app.ico",
@@ -34,5 +34,5 @@
    "size": 19272
   }
  ],
- "label": "v0.98"
+ "label": "v0.99"
 }

@@ -5,8 +5,8 @@
 # -Hidden: 바탕화면 바로가기로 켤 때(검은 창 없이). 오류는 알림 창으로, 기록은 %LOCALAPPDATA%\POE2시세대시보드\logs 에 남깁니다.
 param([switch]$Hidden, [int]$ReloadFrom = 0)   # -ReloadFrom: 자동 업데이트로 다시 켤 때 이전 포트. 같은 포트면 기존 화면이 스스로 새로고침하므로 새 창을 안 엶
 $ErrorActionPreference = 'Stop'
-$appVer = 'v0.98'   # 화면에 보이는 버전
-$appBuild = 41      # 업데이트 비교용 정수(manifest.version = v<build>), 올리기만 할 것
+$appVer = 'v0.99'   # 화면에 보이는 버전
+$appBuild = 42      # 업데이트 비교용 정수(manifest.version = v<build>), 올리기만 할 것
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 # v0.80 거래소 속도: POST 할 때 '100-continue' 답을 0.35초 기다리던 것과 작은 패킷 묶어 보내기(Nagle)를 끔
 [Net.ServicePointManager]::Expect100Continue = $false
@@ -277,11 +277,11 @@ function Side-Requests {
 }
 
 function Trade-Call([string]$method, [string]$url, [string]$body, $sess) {
-  # 거래소 검색끼리는 1.5초 이상, 매물 받기(fetch)끼리는 0.25초 이상 띄움. 거래소가 알려 주는 한도는 따로 지킴(Apply-RateHeaders).
+  # 거래소 검색끼리는 0.3초 이상(v0.99), 매물 받기(fetch)끼리는 0.25초 이상 띄움. 거래소가 알려 주는 한도는 따로 지킴(Apply-RateHeaders).
   # 기다리는 동안에도 Ctrl+C 는 계속 받아서 화면에 넘김 (v0.79)
   $isFetch = $url.Contains('/fetch/')
   $prev = $(if ($isFetch) { $trade.lastFetch } else { $trade.lastSearch })
-  $until = $prev.AddMilliseconds($(if ($isFetch) { 250 } else { 1500 }))
+  $until = $prev.AddMilliseconds($(if ($isFetch) { 250 } else { 300 }))   # v0.99: 검색 간격 1.5초 → 0.3초 (실제 한도는 거래소가 알려 주는 값으로 지킴, 뒤에서 도는 검색은 Low-Ready가 1.5초 유지)
   while ((Get-Date) -lt $until) { Poll-Clip; Side-Requests; if (Trade-Cancelled) { throw (New-Object OperationCanceledException '검색 취소') }; Start-Sleep -Milliseconds 40 }
   Poll-Clip
   # v0.94: 카카오가 느릴 때(요청 하나에 20초 넘게 걸림) 15초에 끊던 것을 45초까지 기다림.
