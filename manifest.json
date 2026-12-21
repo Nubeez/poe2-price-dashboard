@@ -1,19 +1,19 @@
 {
- "version": "v42",
+ "version": "v43",
  "date": "2026-12-21",
- "notes": "- 거래소 검색 사이 쉬는 시간 1.5초 → 0.3초",
+ "notes": "- 가끔 검색이 수십 초 멈추던 것 고침 (끊긴 연결)",
  "files": [
   {
    "name": "poe2-price.html",
    "path": "app/poe2-price.html",
-   "sha256": "56b3afe6759754b33f87a27a985fb6495e3441971f309c7d355770d34c38680d",
-   "size": 579459
+   "sha256": "33543978afc1baec2cbd11c6d4755106697e2bc3ea586a3e86f73e91cc5a9a8c",
+   "size": 579869
   },
   {
    "name": "server.ps1",
    "path": "app/server.ps1",
-   "sha256": "d55577f1833f4f4c1846bb326dc57f5bf32dcb56d0f86d9feb988659578c1522",
-   "size": 77301
+   "sha256": "0986bbb1b33c888a64655887d6002895d61f65442fb917c6cdaefdb019ff2429",
+   "size": 78305
   },
   {
    "name": "stop.ps1",
@@ -24,8 +24,8 @@
   {
    "name": "사용법.txt",
    "path": "app/usage.txt",
-   "sha256": "dd9e17348e710993a234715a60780fb27cfc05ec20f3d19d5fa4a8000184bcad",
-   "size": 28535
+   "sha256": "afff83e7436710a3ea2a58be2a13972cff0f4bda713d3c67303b953e3ac00cde",
+   "size": 28999
   },
   {
    "name": "app.ico",
@@ -34,5 +34,5 @@
    "size": 19272
   }
  ],
- "label": "v0.99"
+ "label": "v0.991"
 }

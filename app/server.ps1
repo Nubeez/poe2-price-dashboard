@@ -5,14 +5,15 @@
 # -Hidden: 바탕화면 바로가기로 켤 때(검은 창 없이). 오류는 알림 창으로, 기록은 %LOCALAPPDATA%\POE2시세대시보드\logs 에 남깁니다.
 param([switch]$Hidden, [int]$ReloadFrom = 0)   # -ReloadFrom: 자동 업데이트로 다시 켤 때 이전 포트. 같은 포트면 기존 화면이 스스로 새로고침하므로 새 창을 안 엶
 $ErrorActionPreference = 'Stop'
-$appVer = 'v0.99'   # 화면에 보이는 버전
-$appBuild = 42      # 업데이트 비교용 정수(manifest.version = v<build>), 올리기만 할 것
+$appVer = 'v0.991'   # 화면에 보이는 버전
+$appBuild = 43      # 업데이트 비교용 정수(manifest.version = v<build>), 올리기만 할 것
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 # v0.80 거래소 속도: POST 할 때 '100-continue' 답을 0.35초 기다리던 것과 작은 패킷 묶어 보내기(Nagle)를 끔
 [Net.ServicePointManager]::Expect100Continue = $false
 [Net.ServicePointManager]::UseNagleAlgorithm = $false
-# v0.82: 카카오와 맺은 연결을 10분 동안 닫지 않고 다시 씀 (매번 새로 연결하는 0.2~0.5초 아낌)
-[Net.ServicePointManager]::MaxServicePointIdleTime = 600000
+# v0.82: 카카오와 맺은 연결을 닫지 않고 다시 씀 (매번 새로 연결하는 0.2~0.5초 아낌)
+# v0.991: 10분 → 50초. 오래 쉰 연결은 카카오 쪽에서 말없이 끊겨 있어 거기에 보내면 한참 멈췄음 (연결 데우기는 45초마다)
+[Net.ServicePointManager]::MaxServicePointIdleTime = 50000
 # 프록시를 따로 쓰지 않는 PC면 프록시 자동 찾기(WPAD, 처음 요청이 1~2초 늦어질 수 있음)를 건너뜀
 $noProxy = $false
 try { $inet = Get-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings' -ErrorAction Stop; if ([int]$inet.ProxyEnable -ne 1 -and -not $inet.AutoConfigURL) { $noProxy = $true } } catch {}
@@ -310,7 +311,16 @@ function Trade-Call([string]$method, [string]$url, [string]$body, $sess) {
       if ($body) {
         $bytes = [Text.Encoding]::UTF8.GetBytes($body)
         $req.ContentType = 'application/json'; $req.ContentLength = $bytes.Length
-        $rs = $req.GetRequestStream(); $rs.Write($bytes, 0, $bytes.Length); $rs.Close()
+        # v0.991: 보내는 단계(연결 잡기)도 기다리는 동안 Ctrl+C·취소를 받고, 8초 넘게 연결이 안 잡히면 묵은 연결로 보고 새 연결로 다시
+        #       (예전엔 여기서 최대 45초 동안 대시보드 전체가 멈췄음)
+        $st0 = $req.GetRequestStreamAsync()
+        while (-not $st0.AsyncWaitHandle.WaitOne(40)) {
+          Poll-Clip; Side-Requests
+          if (Trade-Cancelled) { try { $req.Abort() } catch {}; throw (New-Object OperationCanceledException '검색 취소') }
+          if ($sw.ElapsedMilliseconds - $t0 -gt 8000) { try { $req.Abort() } catch {}; throw (New-Object System.Net.WebException('연결이 8초 동안 안 잡힘', [System.Net.WebExceptionStatus]::ConnectFailure)) }
+        }
+        if ($st0.IsFaulted) { throw $st0.Exception.InnerException }
+        $rs = $st0.Result; $rs.Write($bytes, 0, $bytes.Length); $rs.Close()
       }
       $task = $req.GetResponseAsync()
       while (-not $task.AsyncWaitHandle.WaitOne(40)) {
@@ -324,7 +334,7 @@ function Trade-Call([string]$method, [string]$url, [string]$body, $sess) {
     if ($wex) {
       if ($wex.Response) { $resp = $wex.Response; break }
       $st = [string]$wex.Status
-      if ($try -eq 0 -and $st -in @('KeepAliveFailure', 'ConnectionClosed', 'ReceiveFailure', 'SendFailure', 'PipelineFailure')) {
+      if ($try -eq 0 -and $st -in @('KeepAliveFailure', 'ConnectionClosed', 'ReceiveFailure', 'SendFailure', 'PipelineFailure', 'ConnectFailure', 'RequestCanceled')) {
         Write-Host ("  [{0:HH:mm:ss}] 거래소 연결이 끊겨 있어 새로 연결해 다시 보냄 ({1})" -f (Get-Date), $st) -ForegroundColor DarkYellow
         continue
       }
