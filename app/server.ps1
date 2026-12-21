@@ -5,8 +5,8 @@
 # -Hidden: 바탕화면 바로가기로 켤 때(검은 창 없이). 오류는 알림 창으로, 기록은 %LOCALAPPDATA%\POE2시세대시보드\logs 에 남깁니다.
 param([switch]$Hidden, [int]$ReloadFrom = 0)   # -ReloadFrom: 자동 업데이트로 다시 켤 때 이전 포트. 같은 포트면 기존 화면이 스스로 새로고침하므로 새 창을 안 엶
 $ErrorActionPreference = 'Stop'
-$appVer = 'v0.96'   # 화면에 보이는 버전
-$appBuild = 39      # 업데이트 비교용 정수(manifest.version = v<build>), 올리기만 할 것
+$appVer = 'v0.97'   # 화면에 보이는 버전
+$appBuild = 40      # 업데이트 비교용 정수(manifest.version = v<build>), 올리기만 할 것
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 # v0.80 거래소 속도: POST 할 때 '100-continue' 답을 0.35초 기다리던 것과 작은 패킷 묶어 보내기(Nagle)를 끔
 [Net.ServicePointManager]::Expect100Continue = $false
@@ -252,13 +252,32 @@ function Apply-RateHeaders($h, [int]$code) {
   }
 }
 
+# v0.97 검색 취소: 대시보드 [지우기](/api/trade/cancel) 또는 검색 중 새 아이템 Ctrl+C → 기다리던 거래소 요청을 바로 끊음.
+# 검색할 때만 켜짐($tradeSeq >= 0). 로그인 확인·옵션 목록 받기는 취소하지 않음.
+# 화면은 검색마다 번호(rid)를 붙이고, 취소할 땐 '이 번호까지'를 보냄 → 취소보다 늦게 시작한 새 검색은 안 끊김
+$tradeSeq = -1; $tradeCancel = $false; $curRid = 0; $cancelRid = 0
+function Trade-Cancelled { return ($script:tradeSeq -ge 0 -and (($script:curRid -gt 0 -and $script:cancelRid -ge $script:curRid) -or $script:clipSeq -ne $script:tradeSeq)) }
+function Cancel-Upto($ctx) { $b = Read-Body $ctx; $r = 0; if ($b) { [void][long]::TryParse([string]$b.rid, [ref]$r) }; if ($r -gt $script:cancelRid) { $script:cancelRid = $r } }
+# 거래소를 기다리는 동안 들어온 대시보드 요청 중 가벼운 것(취소, 새 복사 기다리기)만 바로 처리. 나머지는 그대로 두면 검색이 끝난 뒤 처리됨
+function Side-Requests {
+  $p = $script:pending
+  if (-not $p -or -not $p.IsCompleted -or $p.IsFaulted) { return }
+  $ctx = $p.Result; $path = $ctx.Request.Url.AbsolutePath
+  if (-not ($path -eq '/api/clip' -or ($path -eq '/api/trade/cancel' -and $ctx.Request.HttpMethod -eq 'POST'))) { return }
+  $script:pending = $listener.GetContextAsync()
+  if (-not (Host-Ok $ctx) -or -not (Is-OwnPage $ctx)) { Send $ctx 403 'application/json; charset=utf-8' $utf8.GetBytes('{"ok":false,"error":"token"}'); return }
+  $script:lastActive = Get-Date
+  if ($path -eq '/api/clip') { Clip-Request $ctx }
+  else { Cancel-Upto $ctx; $script:tradeCancel = $true; Send $ctx 200 'application/json; charset=utf-8' $utf8.GetBytes('{"ok":true}') }
+}
+
 function Trade-Call([string]$method, [string]$url, [string]$body, $sess) {
   # 거래소 검색끼리는 1.5초 이상, 매물 받기(fetch)끼리는 0.25초 이상 띄움. 거래소가 알려 주는 한도는 따로 지킴(Apply-RateHeaders).
   # 기다리는 동안에도 Ctrl+C 는 계속 받아서 화면에 넘김 (v0.79)
   $isFetch = $url.Contains('/fetch/')
   $prev = $(if ($isFetch) { $trade.lastFetch } else { $trade.lastSearch })
   $until = $prev.AddMilliseconds($(if ($isFetch) { 250 } else { 1500 }))
-  while ((Get-Date) -lt $until) { Poll-Clip; Start-Sleep -Milliseconds 40 }
+  while ((Get-Date) -lt $until) { Poll-Clip; Side-Requests; if (Trade-Cancelled) { throw (New-Object OperationCanceledException '검색 취소') }; Start-Sleep -Milliseconds 40 }
   Poll-Clip
   # v0.94: 카카오가 느릴 때(요청 하나에 20초 넘게 걸림) 15초에 끊던 것을 45초까지 기다림.
   # 기다리는 동안에도 Ctrl+C 는 계속 받음. 오래 쉰 연결을 카카오가 먼저 끊어 둔 경우(유지되어야 할 연결…)엔 새 연결로 한 번 더.
@@ -290,7 +309,8 @@ function Trade-Call([string]$method, [string]$url, [string]$body, $sess) {
       }
       $task = $req.GetResponseAsync()
       while (-not $task.AsyncWaitHandle.WaitOne(40)) {
-        Poll-Clip
+        Poll-Clip; Side-Requests
+        if (Trade-Cancelled) { try { $req.Abort() } catch {}; throw (New-Object OperationCanceledException '검색 취소') }   # v0.97 [지우기]·새 아이템이면 기다리던 요청을 끊음
         if ($sw.ElapsedMilliseconds - $t0 -gt $waitMs) { try { $req.Abort() } catch {}; throw (New-Object TimeoutException ('카카오 거래소가 {0}초 넘게 답하지 않았어요 (지금 거래소가 많이 느려요)' -f ($waitMs / 1000))) }
       }
       if ($task.IsFaulted) { $ie = $task.Exception.InnerException; if ($ie -is [System.Net.WebException]) { $wex = $ie } else { throw $ie } }
@@ -482,6 +502,14 @@ function Trade-Search([string]$league, [string]$q, [bool]$fetchListings, $sessIn
   if ($hit -and ((Get-Date) - $hit.t).TotalSeconds -lt 60) { return $hit.json }   # 같은 검색은 60초 동안 다시 쓰기
   $swAll = [Diagnostics.Stopwatch]::StartNew(); $msS = 0; $msF = 0
   $seq0 = $script:clipSeq
+  $script:tradeCancel = $false; $script:tradeSeq = $(if ($sessIn) { -1 } else { $seq0 })   # 로그인 확인 검색은 취소하지 않음
+  if ($sessIn) { $rid0 = $script:curRid; $script:curRid = 0 }
+  try { return (Trade-Search-Run $league $q $fetchListings $sess $low $noMods $key $sessIn $swAll $seq0) }
+  catch [OperationCanceledException] { Write-Host ("  [{0:HH:mm:ss}] 거래소 검색 취소 ({1})" -f (Get-Date), $(if ($script:curRid -gt 0 -and $script:cancelRid -ge $script:curRid) { '지우기 또는 다른 템 검색' } else { '새 아이템 복사' })) -ForegroundColor DarkGray; return '{"ok":false,"error":"stale"}' }
+  finally { $script:tradeSeq = -1; $script:tradeCancel = $false; if ($sessIn) { $script:curRid = $rid0 } else { $script:curRid = 0 } }
+}
+function Trade-Search-Run([string]$league, [string]$q, [bool]$fetchListings, $sess, [bool]$low, [bool]$noMods, [string]$key, $sessIn, $swAll, [int]$seq0) {
+  $msS = 0; $msF = 0
   if ($low) { if (-not (Low-Ready 'search' $seq0)) { return '{"ok":false,"error":"busy"}' } }
   elseif (-not (Wait-Rate)) { if ($script:rateStale) { return '{"ok":false,"error":"stale"}' }; return (Err-Json 'rate') }
   $r = Trade-Call 'POST' ($tradeBase + 'search/poe2/' + [Uri]::EscapeDataString($league)) $q $sess
@@ -905,6 +933,16 @@ function Flush-ClipWait([bool]$all) {
     if ($all -or $script:clipSeq -gt $w.since -or ($now - $w.t).TotalSeconds -ge 20) { $clipWait.Remove($w); Answer-Clip $w }
   }
 }
+function Clip-Request($ctx) {
+  if (-not $script:pageSeen) { $script:pageSeen = $true; Write-Host ("  [{0:HH:mm:ss}] 대시보드 화면 연결됨 - 이제 게임에서 Ctrl+C 하면 떠요" -f (Get-Date)) -ForegroundColor Green }
+  $since = 0; [void][int]::TryParse([string]$ctx.Request.QueryString['since'], [ref]$since)
+  $w = @{ ctx = $ctx; since = $since; t = Get-Date }
+  if ($ctx.Request.QueryString['wait'] -eq '1' -and $since -ge 0 -and $script:clipSeq -le $since) {
+    # 새 복사가 생길 때까지(최대 20초) 답을 미뤘다가, 생기는 즉시 답함
+    while ($clipWait.Count -ge 4) { $o = $clipWait[0]; $clipWait.RemoveAt(0); Answer-Clip $o }
+    [void]$clipWait.Add($w)
+  } else { Answer-Clip $w }
+}
 function Poll-Clip {
   if (-not $script:clipReady) { return }
   $changed = $false
@@ -976,7 +1014,7 @@ $quitNow = $false; $lastActive = Get-Date
 $idleHours = 2   # 창 없이 켜졌을 때, 대시보드 화면도 Ctrl+C 도 2시간 동안 없으면 저절로 꺼짐 (브라우저를 닫고 잊었을 때 대비)
 try {
   :main while ($listener.IsListening) {
-    $pending = $listener.GetContextAsync()
+    if (-not $pending) { $pending = $listener.GetContextAsync() }   # 거래소를 기다리는 동안 Side-Requests가 이미 다음 요청을 받아 둘 수 있음
     while (-not $pending.AsyncWaitHandle.WaitOne(50)) {
       if ($Hidden -and ((Get-Date) - $lastActive).TotalHours -ge $idleHours -and $login.state -notin @('opening', 'waiting', 'checking')) {
         Write-Host ("  [{0:HH:mm:ss}] {1}시간 동안 대시보드 화면 연결이 없어 저절로 꺼요." -f (Get-Date), $idleHours)
@@ -990,7 +1028,7 @@ try {
       Poll-Clip
       Warm-Kakao
     }
-    $ctx = $pending.Result
+    $ctx = $pending.Result; $pending = $listener.GetContextAsync()   # 다음 요청을 미리 받아 둠 → 거래소를 기다리는 동안 Side-Requests가 취소를 볼 수 있음
     try {
       $path = $ctx.Request.Url.AbsolutePath
       if (-not (Host-Ok $ctx)) { Send $ctx 403 'text/plain' $utf8.GetBytes('forbidden'); continue }
@@ -1004,15 +1042,9 @@ try {
         Write-Host ("  [{0:HH:mm:ss}] 대시보드에서 [끄기]를 눌러 프로그램을 꺼요." -f (Get-Date)) -ForegroundColor Green
         $quitNow = $true
       }
-      elseif ($path -eq '/api/clip') {
-        if (-not $pageSeen) { $pageSeen = $true; Write-Host ("  [{0:HH:mm:ss}] 대시보드 화면 연결됨 - 이제 게임에서 Ctrl+C 하면 떠요" -f (Get-Date)) -ForegroundColor Green }
-        $since = 0; [void][int]::TryParse([string]$ctx.Request.QueryString['since'], [ref]$since)
-        $w = @{ ctx = $ctx; since = $since; t = Get-Date }
-        if ($ctx.Request.QueryString['wait'] -eq '1' -and $since -ge 0 -and $clipSeq -le $since) {
-          # 새 복사가 생길 때까지(최대 20초) 답을 미뤘다가, 생기는 즉시 답함
-          while ($clipWait.Count -ge 4) { $o = $clipWait[0]; $clipWait.RemoveAt(0); Answer-Clip $o }
-          [void]$clipWait.Add($w)
-        } else { Answer-Clip $w }
+      elseif ($path -eq '/api/clip') { Clip-Request $ctx }
+      elseif ($path -eq '/api/trade/cancel' -and $ctx.Request.HttpMethod -eq 'POST') {
+        Cancel-Upto $ctx; Send $ctx 200 'application/json; charset=utf-8' $utf8.GetBytes('{"ok":true}')   # 검색 중이 아닐 때 온 취소: 번호만 기억 (아직 처리 안 한 그 번호 이하 검색이 오면 바로 버림)
       }
       elseif ($path.StartsWith('/api/trade/')) {
         $J = 'application/json; charset=utf-8'
@@ -1067,6 +1099,7 @@ try {
           if ($league -notmatch '^[\w \-]{1,60}$' -or $q.Length -lt 2 -or $q.Length -gt 6000 -or -not $q.StartsWith('{')) { Send $ctx 400 $J $utf8.GetBytes('{"ok":false,"error":"bad"}'); continue }
           try { $null = $q | ConvertFrom-Json } catch { Send $ctx 400 $J $utf8.GetBytes('{"ok":false,"error":"bad"}'); continue }
           $out = $null
+          $rid = 0; [void][long]::TryParse([string]$b.rid, [ref]$rid); $script:curRid = $rid
           try { $out = Trade-Search $league $q (-not [bool]$b.countOnly) $null ([bool]$b.mods -or [bool]$b.low) ([bool]$b.low -and -not [bool]$b.mods) } catch { $out = Err-Json 'network' $_.Exception.Message }
           Send $ctx 200 $J $utf8.GetBytes($out)
         }
