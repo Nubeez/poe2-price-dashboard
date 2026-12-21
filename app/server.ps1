@@ -5,8 +5,8 @@
 # -Hidden: 바탕화면 바로가기로 켤 때(검은 창 없이). 오류는 알림 창으로, 기록은 %LOCALAPPDATA%\POE2시세대시보드\logs 에 남깁니다.
 param([switch]$Hidden, [int]$ReloadFrom = 0)   # -ReloadFrom: 자동 업데이트로 다시 켤 때 이전 포트. 같은 포트면 기존 화면이 스스로 새로고침하므로 새 창을 안 엶
 $ErrorActionPreference = 'Stop'
-$appVer = 'v0.93'   # 화면에 보이는 버전
-$appBuild = 36      # 업데이트 비교용 정수(manifest.version = v<build>), 올리기만 할 것
+$appVer = 'v0.94'   # 화면에 보이는 버전
+$appBuild = 37      # 업데이트 비교용 정수(manifest.version = v<build>), 올리기만 할 것
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 # v0.80 거래소 속도: POST 할 때 '100-continue' 답을 0.35초 기다리던 것과 작은 패킷 묶어 보내기(Nagle)를 끔
 [Net.ServicePointManager]::Expect100Continue = $false
@@ -260,26 +260,53 @@ function Trade-Call([string]$method, [string]$url, [string]$body, $sess) {
   $until = $prev.AddMilliseconds($(if ($isFetch) { 250 } else { 1500 }))
   while ((Get-Date) -lt $until) { Poll-Clip; Start-Sleep -Milliseconds 40 }
   Poll-Clip
-  $req = [System.Net.HttpWebRequest]::Create($url)
-  $req.Method = $method; $req.Timeout = 15000; $req.AllowAutoRedirect = $false
-  if ($noProxy) { $req.Proxy = $null }
-  $req.KeepAlive = $true
-  try { $req.ServicePoint.SetTcpKeepAlive($true, 30000, 5000) } catch {}
+  # v0.94: 카카오가 느릴 때(요청 하나에 20초 넘게 걸림) 15초에 끊던 것을 45초까지 기다림.
+  # 기다리는 동안에도 Ctrl+C 는 계속 받음. 오래 쉰 연결을 카카오가 먼저 끊어 둔 경우(유지되어야 할 연결…)엔 새 연결로 한 번 더.
+  $waitMs = 45000
   $sw = [Diagnostics.Stopwatch]::StartNew()
-  $req.UserAgent = $(if ($sess.ua) { $sess.ua } else { 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' })
-  $req.Accept = 'application/json'
-  $req.Referer = 'https://poe.kakaogames.com/trade2'
-  $req.Headers.Add('Origin', 'https://poe.kakaogames.com')
-  $req.Headers.Add('X-Requested-With', 'XMLHttpRequest')
-  if ($sess.cookie) { $req.Headers.Add('Cookie', $sess.cookie) }
-  $req.AutomaticDecompression = [System.Net.DecompressionMethods]::GZip -bor [System.Net.DecompressionMethods]::Deflate
-  if ($body) {
-    $bytes = [Text.Encoding]::UTF8.GetBytes($body)
-    $req.ContentType = 'application/json'; $req.ContentLength = $bytes.Length
-    $rs = $req.GetRequestStream(); $rs.Write($bytes, 0, $bytes.Length); $rs.Close()
+  $resp = $null
+  for ($try = 0; $try -lt 2 -and -not $resp; $try++) {
+    $req = [System.Net.HttpWebRequest]::Create($url)
+    $req.Method = $method; $req.Timeout = $waitMs; $req.ReadWriteTimeout = $waitMs; $req.AllowAutoRedirect = $false
+    if ($noProxy) { $req.Proxy = $null }
+    $req.KeepAlive = $true
+    if ($try -gt 0) { $req.ConnectionGroupName = 'retry' + [DateTime]::Now.Ticks }   # 묵은 연결 말고 새 연결
+    try { $req.ServicePoint.SetTcpKeepAlive($true, 30000, 5000) } catch {}
+    $req.UserAgent = $(if ($sess.ua) { $sess.ua } else { 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' })
+    $req.Accept = 'application/json'
+    $req.Referer = 'https://poe.kakaogames.com/trade2'
+    $req.Headers.Add('Origin', 'https://poe.kakaogames.com')
+    $req.Headers.Add('X-Requested-With', 'XMLHttpRequest')
+    if ($sess.cookie) { $req.Headers.Add('Cookie', $sess.cookie) }
+    $req.AutomaticDecompression = [System.Net.DecompressionMethods]::GZip -bor [System.Net.DecompressionMethods]::Deflate
+    if ($isFetch) { $trade.lastFetch = Get-Date } else { $trade.lastSearch = Get-Date }
+    $t0 = $sw.ElapsedMilliseconds
+    $wex = $null
+    try {
+      if ($body) {
+        $bytes = [Text.Encoding]::UTF8.GetBytes($body)
+        $req.ContentType = 'application/json'; $req.ContentLength = $bytes.Length
+        $rs = $req.GetRequestStream(); $rs.Write($bytes, 0, $bytes.Length); $rs.Close()
+      }
+      $task = $req.GetResponseAsync()
+      while (-not $task.AsyncWaitHandle.WaitOne(40)) {
+        Poll-Clip
+        if ($sw.ElapsedMilliseconds - $t0 -gt $waitMs) { try { $req.Abort() } catch {}; throw (New-Object TimeoutException ('카카오 거래소가 {0}초 넘게 답하지 않았어요 (지금 거래소가 많이 느려요)' -f ($waitMs / 1000))) }
+      }
+      if ($task.IsFaulted) { $ie = $task.Exception.InnerException; if ($ie -is [System.Net.WebException]) { $wex = $ie } else { throw $ie } }
+      else { $resp = $task.Result }
+    } catch [System.Net.WebException] { $wex = $_.Exception }
+    if ($wex) {
+      if ($wex.Response) { $resp = $wex.Response; break }
+      $st = [string]$wex.Status
+      if ($try -eq 0 -and $st -in @('KeepAliveFailure', 'ConnectionClosed', 'ReceiveFailure', 'SendFailure', 'PipelineFailure')) {
+        Write-Host ("  [{0:HH:mm:ss}] 거래소 연결이 끊겨 있어 새로 연결해 다시 보냄 ({1})" -f (Get-Date), $st) -ForegroundColor DarkYellow
+        continue
+      }
+      if ($st -eq 'Timeout') { throw (New-Object TimeoutException ('카카오 거래소가 {0}초 넘게 답하지 않았어요 (지금 거래소가 많이 느려요)' -f ($waitMs / 1000))) }
+      throw $wex
+    }
   }
-  if ($isFetch) { $trade.lastFetch = Get-Date } else { $trade.lastSearch = Get-Date }
-  try { $resp = $req.GetResponse() } catch [System.Net.WebException] { $resp = $_.Exception.Response; if (-not $resp) { throw } }
   try {
     $code = [int]$resp.StatusCode
     $sr = New-Object IO.StreamReader($resp.GetResponseStream(), [Text.Encoding]::UTF8); $text = $sr.ReadToEnd(); $sr.Close()
