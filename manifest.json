@@ -1,19 +1,19 @@
 {
- "version": "v37",
+ "version": "v38",
  "date": "2026-12-21",
- "notes": "- 카카오 거래소가 느릴 때 「거래소에 연결하지 못했어요」 뜨던 것 고침 (45초까지 기다림, 끊긴 연결은 새로 연결해 다시 보냄)",
+ "notes": "- 매물 줄에 마우스를 올리면 판매자 템 옵션을 보여 줌",
  "files": [
   {
    "name": "poe2-price.html",
    "path": "app/poe2-price.html",
-   "sha256": "0f26a933de19ab3eec78dae8153cfab7ae959e702ad19a95151e55e87b87f14d",
-   "size": 572926
+   "sha256": "09329d97c7737f874f0f951ef9572a142ac1b0d3d19a085105bc652c6f723c31",
+   "size": 577264
   },
   {
    "name": "server.ps1",
    "path": "app/server.ps1",
-   "sha256": "7acb6e73e59e58860e7ff7c77de5f422a0d5b2911924835512d7ec9ebe7fb786",
-   "size": 71950
+   "sha256": "16dbbefea203038dbf971b05833a46122f2be9ab2c8bebb614c4bd32aee66e30",
+   "size": 72752
   },
   {
    "name": "stop.ps1",
@@ -24,8 +24,8 @@
   {
    "name": "사용법.txt",
    "path": "app/usage.txt",
-   "sha256": "a8c7acbe6f6f91bb417d2e02c79e28d9140b83e34bcfe084db2c9948ac226208",
-   "size": 26829
+   "sha256": "0b28681a133e787e63f96a250c5d0bcc1ce6b1ac16c52e82b62de2cbdebd474e",
+   "size": 27245
   },
   {
    "name": "app.ico",
@@ -34,5 +34,5 @@
    "size": 19272
   }
  ],
- "label": "v0.94"
+ "label": "v0.95"
 }

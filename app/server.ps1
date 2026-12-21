@@ -5,8 +5,8 @@
 # -Hidden: 바탕화면 바로가기로 켤 때(검은 창 없이). 오류는 알림 창으로, 기록은 %LOCALAPPDATA%\POE2시세대시보드\logs 에 남깁니다.
 param([switch]$Hidden, [int]$ReloadFrom = 0)   # -ReloadFrom: 자동 업데이트로 다시 켤 때 이전 포트. 같은 포트면 기존 화면이 스스로 새로고침하므로 새 창을 안 엶
 $ErrorActionPreference = 'Stop'
-$appVer = 'v0.94'   # 화면에 보이는 버전
-$appBuild = 37      # 업데이트 비교용 정수(manifest.version = v<build>), 올리기만 할 것
+$appVer = 'v0.95'   # 화면에 보이는 버전
+$appBuild = 38      # 업데이트 비교용 정수(manifest.version = v<build>), 올리기만 할 것
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 # v0.80 거래소 속도: POST 할 때 '100-continue' 답을 0.35초 기다리던 것과 작은 패킷 묶어 보내기(Nagle)를 끔
 [Net.ServicePointManager]::Expect100Continue = $false
@@ -507,12 +507,21 @@ function Trade-Search([string]$league, [string]$q, [bool]$fetchListings, $sessIn
           }
         }
         $one.mods = $mods
+      } elseif (-not $low) {   # v0.95: 매물 줄에 마우스를 올리면 보여 줄 판매자 템 글 (이름·베이스·옵션·방어/DPS)
+        $grp = @{}
+        foreach ($fld in @('implicitMods', 'enchantMods', 'runeMods', 'explicitMods', 'fracturedMods', 'desecratedMods', 'craftedMods')) {
+          $a = @(); foreach ($s in @($x.item.$fld)) { if ($s -and $a.Count -lt 16) { $t = [string]$s; if ($t.Length -gt 200) { $t = $t.Substring(0, 200) }; $a += $t } }
+          if ($a.Count) { $grp[$fld] = $a }
+        }
+        $ex = @{}
+        if ($x.item.extended) { foreach ($k in @('pdps', 'edps', 'dps', 'ar', 'ev', 'es')) { $v = $x.item.extended.$k; if ($v) { $ex[$k] = $v } } }
+        $one.tip = @{ name = [string]$x.item.name; base = [string]$x.item.typeLine; mods = $grp; ext = $ex }
       }
       $listings += $one
     }
   }
   $msAll = [int]$swAll.ElapsedMilliseconds
-  $json = (@{ ok = $true; total = $sr.total; id = [string]$sr.id; at = (Get-Date).ToString('o'); listings = $listings; ms = @{ search = $msS; fetch = $msF; all = $msAll } } | ConvertTo-Json -Depth 5 -Compress)
+  $json = (@{ ok = $true; total = $sr.total; id = [string]$sr.id; at = (Get-Date).ToString('o'); listings = $listings; ms = @{ search = $msS; fetch = $msF; all = $msAll } } | ConvertTo-Json -Depth 8 -Compress)
   if (-not $sessIn) { $trade.cache[$key] = @{ t = Get-Date; json = $json } }
   Write-Host ("  [{0:HH:mm:ss}] 거래소 검색{6}: {1}개 중 {2}개 받음 (검색 {3}ms, 매물 {4}ms, 대기 포함 전체 {5}ms)" -f (Get-Date), $sr.total, $listings.Count, $msS, $msF, $msAll, $(if ($low) { '(비싼 옵션)' } else { '' }))
   return $json

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>POE2 시세 판독기 v0.94</title>
+<title>POE2 시세 판독기 v0.95</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://cdn.jsdelivr.net; font-src https://cdn.jsdelivr.net; img-src https: data:; media-src data:; connect-src 'self' https://poe.ninja; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css" integrity="sha384-uR1wgObmx89ZQ4VVXHdzjbDJZ1PvBK01K+E3GebmaBKdZ87qRJvBWPoPbzWeEd5T" crossorigin="anonymous">
@@ -143,6 +143,14 @@ tr.click{cursor:pointer}
 .live-sense .warn{display:block;margin-top:2px;color:var(--warn)}
 .live table{margin-top:6px}
 .live td{padding:7px 8px} .live th{padding:6px 8px}
+.live tr.has-tip{cursor:default} .live tr.has-tip:hover td,.live tr.has-tip:focus td{background:var(--panel-2)} .live tr.has-tip:focus{outline:none}
+.live .ltip-hint{font-size:12px;margin:4px 0 0}
+.ltip{position:fixed;z-index:60;max-width:380px;padding:10px 12px;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.35);font-size:13px;line-height:1.5;pointer-events:none}
+.ltip .lt-name{font-weight:600;color:var(--text)} .ltip .lt-base{color:var(--muted);font-weight:400}
+.ltip .lt-meta{color:var(--faint);font-size:12px;margin-top:2px}
+.ltip .lt-mods{list-style:none;margin:6px 0 0;padding:6px 0 0;border-top:1px solid var(--line);color:var(--text)}
+.ltip .lt-sub{color:var(--muted)} .ltip .lt-k{font-size:11px;color:var(--faint)}
+.ltip .lt-cor{margin-top:6px;color:var(--warn);font-weight:600}
 .live .msg{color:var(--muted);font-size:14px;margin:10px 0 2px}
 .live .msg b{color:var(--text)}
 .pricey{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
@@ -400,7 +408,7 @@ body.tgt-flash .tgt{animation:tflash 1.2s ease-out 2}
 </head>
 <body>
 <header class="bar">
-  <div class="brand"><svg class="i" viewBox="0 0 24 24" style="color:var(--accent)"><path d="M12 2 4 7v10l8 5 8-5V7z"/><path d="m12 7 4 2.5v5L12 17l-4-2.5v-5z"/></svg>POE2 시세 판독기<span class="ver" id="verLbl">v0.94</span><button class="chgbtn" id="chgBtn" type="button">업데이트 내역 보기</button></div>
+  <div class="brand"><svg class="i" viewBox="0 0 24 24" style="color:var(--accent)"><path d="M12 2 4 7v10l8 5 8-5V7z"/><path d="m12 7 4 2.5v5L12 17l-4-2.5v-5z"/></svg>POE2 시세 판독기<span class="ver" id="verLbl">v0.95</span><button class="chgbtn" id="chgBtn" type="button">업데이트 내역 보기</button></div>
   <label class="field">리그 <select id="league" aria-label="리그 선택"><option>불러오는 중…</option></select></label>
   <span class="clipchip" id="clipchip" title="게임에서 Ctrl+C로 복사한 아이템을 자동으로 받아요">Ctrl+C 자동 받기</span>
   <button class="btn conn" id="connBtn" type="button"><span class="dot" id="connDot"></span><span id="connLabel">카카오 로그인 연결</span></button>
@@ -2466,6 +2474,7 @@ if (tgt.items.length && viaLocal) setTimeout(function(){ if (!tstats.ko && !tsta
 
 /* ---------- 업데이트 내역 ([업데이트 내역 보기] 버튼) ---------- */
 var CHANGES = [
+  ['v0.95', '2026-12-21', ['실시간 매물 줄에 마우스를 올리면(또는 Tab으로 고르면) 그 판매자 템의 이름·옵션(고정·룬·분열·모독 표시)·아이템 레벨·DPS/방어를 띄움. 내 템 옵션과 나란히 비교해서 가격이 맞는지 볼 수 있어요']],
   ['v0.94', '2026-12-21', ['카카오 거래소가 느릴 때(검색 하나에 20초 넘게 걸림) 「거래소에 연결하지 못했어요」가 뜨던 것 고침: 15초에 끊던 것을 45초까지 기다림', '오래 쉰 연결을 카카오가 먼저 끊어 둔 경우 새로 연결해 한 번 더 보냄', '그래도 안 되면 원인을 나눠 알려 줌 (거래소가 느림 / 연결 실패)']],
   ['v0.93', '2026-12-20', ['「내 캐릭터 수치」 칸을 빌드 목표 장비 칸으로 옮기고, 값을 고치면 장비 계획이 바로 다시 그려짐 (예전엔 비교 칸 안에만 있고 장비 계획에 바로 안 들어갔어요)', '장비 계획 점수에 내 저항·능력치 반영: 다른 부위로 75%가 넘는 저항, 요구 능력치를 이미 넘는 능력치는 그만큼만 목표로 셈', '부위마다 「바꾸면」 줄: 모자란 저항을 채우는지, 75% 아래로 떨어지는지, 능력치가 모자라 못 끼는지', '내 능력치와 저장한 장비·목표 템의 요구 능력치 비교, 저장한 착용 장비의 저항·능력치 합계와 빈 칸 채우기', '목표 템 가격 알림: 부위마다 「이 가격 이하」를 정해 두면 5분마다 거래소를 조용히 찾아보고 소리로 알려 줌', '매물 칸에 「내 템을 판다면」: 빨리 팔 값과 제값', '매물마다 상점(즉시 구매)·귓말 표시 (직거래 포함으로 볼 때)']],
   ['v0.92', '2026-12-20', ['실시간 매물을 거래소 \'즉시 구매\' 매물(상점 NPC에서 귓말 없이 사는 것)로 찾음. 예전엔 직거래(온라인) 판매자만 찾아서 상점 매물이 빠졌어요', '매물 칸 위 「즉시 구매 / 직거래 포함」으로 바꿀 수 있고 고른 것을 기억함', '최저가 아래에 「보통 가격」: 싼 순서 앞 10개의 중간값(화폐가 섞이면 시세표 환율로 맞춤). 최저가가 그 절반보다 싸면 한 번 더 보라고 알려 줌', '이름으로 찾는 고유 템은 즉시 구매일 때 3일 안 매물까지 봄 (직거래는 지금처럼 1시간)']],
@@ -2660,7 +2669,7 @@ function render(m, silent){
   });
   bindFix();
   if (liveKey) startLive(it, m.base, liveKey, silent); else { live.key = null; live.item = null; clearTimeout(live.timer); live.token++; }
-  document.title = it.ko + (main ? ' · ' + fmt(main.value) + ' ' + cur : '') + ' | POE2 시세 v0.94';
+  document.title = it.ko + (main ? ' · ' + fmt(main.value) + ' ' + cur : '') + ' | POE2 시세 v0.95';
   if (!silent && main) addHistory(it, m.base || main.baseType, main);
 }
 
@@ -2911,13 +2920,53 @@ function liveHtml(){
   // v0.93 매물마다 상점(즉시 구매, 골드 수수료가 붙음)·귓말(직거래) 표시. 예전 실행 창은 이 값을 안 보내서 표시 안 함
   var kinds = rows.some(function(r){ return r && 'fee' in r; }) && (tStat() !== 'securable' || rows.some(function(r){ return r.fee == null; }));
   var kindTag = function(r){ if (!kinds) return ''; return r.fee != null ? '<span class="tag shop" title="상점 NPC에서 귓말 없이 바로 사요' + (+r.fee > 0 ? ' · 골드 수수료 ' + fmt(+r.fee) : '') + '">상점</span>' : '<span class="tag" title="판매자에게 귓말로 사요">' + (r.afk ? '귓말 · 자리 비움' : '귓말') + '</span>'; };
-  var table = '<table><thead><tr><th class="r">가격</th><th>판매자</th><th>올린 지</th></tr></thead><tbody>' + rows.map(function(r){
-    return '<tr><td class="r num">' + fmt(r.amount) + ' <span class="mut">' + esc(curKo(r.currency)) + '</span>' + (r.corrupted ? '<span class="tag">타락</span>' : '') + kindTag(r) + '</td><td>' + esc(r.account) + '</td><td class="mut">' + esc(agoIso(r.indexed)) + '</td></tr>';
+  var hasTip = rows.some(function(r){ return r && r.tip; });
+  var table = (hasTip ? '<p class="msg mut ltip-hint">매물 줄에 마우스를 올리면 그 판매자 템의 옵션이 보여요.</p>' : '') + '<table><thead><tr><th class="r">가격</th><th>판매자</th><th>올린 지</th></tr></thead><tbody>' + rows.map(function(r, i){
+    return '<tr' + (r.tip ? ' class="has-tip" data-tip="' + i + '" tabindex="0"' : '') + '><td class="r num">' + fmt(r.amount) + ' <span class="mut">' + esc(curKo(r.currency)) + '</span>' + (r.corrupted ? '<span class="tag">타락</span>' : '') + kindTag(r) + '</td><td>' + esc(r.account) + '</td><td class="mut">' + esc(agoIso(r.indexed)) + '</td></tr>';
   }).join('') + '</tbody></table>';
   return '<div class="live">' + top + best + table + cond + priceyHtml() + '</div>';
 }
+/* v0.95 매물 줄에 마우스를 올리면(또는 Tab으로 고르면) 판매자 템 옵션을 띄움 */
+var TIP_GROUPS = [['implicitMods', '고정'], ['enchantMods', '인챈트'], ['runeMods', '룬'], ['explicitMods', ''], ['fracturedMods', '분열'], ['desecratedMods', '모독'], ['craftedMods', '제작']];
+function tipText(t){ return String(t == null ? '' : t).replace(/\[([^\]|]*)\|([^\]]*)\]/g, '$2').replace(/\[([^\]]*)\]/g, '$1'); }
+function listingTipHtml(r){
+  var t = r && r.tip; if (!t) return '';
+  var h = '<div class="lt-name">' + esc(tipText(t.name || '')) + (t.name && t.base ? ' ' : '') + '<span class="lt-base">' + esc(tipText(t.base || '')) + '</span></div>';
+  var x = t.ext || {}, ex = [];
+  if (x.pdps) ex.push('물리 DPS ' + fmt(+x.pdps)); if (x.edps) ex.push('원소 DPS ' + fmt(+x.edps));
+  if (x.ar) ex.push('방어도 ' + fmt(+x.ar)); if (x.ev) ex.push('회피 ' + fmt(+x.ev)); if (x.es) ex.push('에너지 보호막 ' + fmt(+x.es));
+  var meta = [].concat(r.ilvl ? ['아이템 레벨 ' + r.ilvl] : [], ex);
+  if (meta.length) h += '<div class="lt-meta">' + esc(meta.join(' · ')) + '</div>';
+  var m = t.mods || {}, any = false;
+  TIP_GROUPS.forEach(function(g){
+    var a = [].concat(m[g[0]] || []); if (!a.length) return; any = true;
+    h += '<ul class="lt-mods' + (g[1] ? ' lt-sub' : '') + '">' + a.map(function(s){ return '<li>' + esc(tipText(s)) + (g[1] ? ' <span class="lt-k">' + g[1] + '</span>' : '') + '</li>'; }).join('') + '</ul>';
+  });
+  if (!any) h += '<div class="lt-meta">옵션 없음</div>';
+  if (r.corrupted) h += '<div class="lt-cor">타락</div>';
+  return h;
+}
+function showListingTip(tr){
+  var d = live.data, r = d && d.listings && d.listings[+tr.dataset.tip]; if (!r || !r.tip) return;
+  var el = $('listingTip');
+  if (!el) { el = document.createElement('div'); el.id = 'listingTip'; el.className = 'ltip'; el.setAttribute('role', 'tooltip'); document.body.appendChild(el); }
+  el.innerHTML = listingTipHtml(r); el.hidden = false;
+  var b = tr.getBoundingClientRect(), w = el.offsetWidth, hgt = el.offsetHeight, vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
+  // 줄 바로 아래(안 들어가면 위)에 띄움. 왼쪽 내 아이템 칸을 가리지 않아 옵션을 나란히 비교할 수 있게
+  var left = Math.max(8, Math.min(b.left, vw - w - 8));
+  var top = b.bottom + 6; if (top + hgt > vh - 8) top = Math.max(8, b.top - hgt - 6);
+  el.style.left = left + 'px'; el.style.top = top + 'px';
+}
+function hideListingTip(){ var el = $('listingTip'); if (el) el.hidden = true; }
 function bindLive(){
   var slot = $('liveSlot'); if (!slot) return;
+  hideListingTip();
+  slot.querySelectorAll('tr.has-tip').forEach(function(tr){
+    tr.addEventListener('mouseenter', function(){ showListingTip(tr); });
+    tr.addEventListener('mouseleave', hideListingTip);
+    tr.addEventListener('focus', function(){ showListingTip(tr); });
+    tr.addEventListener('blur', hideListingTip);
+  });
   slot.querySelectorAll('[data-act]').forEach(function(b){
     b.addEventListener('click', function(){
       if (b.dataset.act === 'login') openLogin();
@@ -3073,7 +3122,7 @@ $('quitBtn').addEventListener('click', function(){
     tokenLost = true; clearInterval(clip.timer); lwStop();
     document.body.innerHTML = '<section class="gate"><div class="gate-card" style="text-align:center"><h1>프로그램을 껐어요</h1>' +
       '<p class="lead" style="margin:0">다시 켜려면 바탕화면이나 시작 메뉴의 <b>POE2 시세 대시보드</b>를 실행하세요. 이 탭은 닫아도 돼요.</p></div></section>';
-    document.title = 'POE2 시세 판독기 v0.94 (꺼짐)';
+    document.title = 'POE2 시세 판독기 v0.95 (꺼짐)';
   });
 });
 var TEST_Q = JSON.stringify({ query: { status: { option: 'online' }, type: '신성한 오브' }, sort: { price: 'asc' } });
