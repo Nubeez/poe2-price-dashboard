@@ -1,19 +1,19 @@
 {
- "version": "v38",
+ "version": "v39",
  "date": "2026-12-21",
- "notes": "- 매물 줄에 마우스를 올리면 판매자 템 옵션을 보여 줌",
+ "notes": "- 매물 옵션 글자 깨짐 고침, 매물 줄 마우스오버로 판매자 템 옵션 보기",
  "files": [
   {
    "name": "poe2-price.html",
    "path": "app/poe2-price.html",
-   "sha256": "09329d97c7737f874f0f951ef9572a142ac1b0d3d19a085105bc652c6f723c31",
-   "size": 577264
+   "sha256": "effc8c7b31f9bf0b9f30661213ef62bf4d206708a8040f00ec1a1ae2e61b0508",
+   "size": 577539
   },
   {
    "name": "server.ps1",
    "path": "app/server.ps1",
-   "sha256": "16dbbefea203038dbf971b05833a46122f2be9ab2c8bebb614c4bd32aee66e30",
-   "size": 72752
+   "sha256": "aef65732956970f1718958b3b8bec4ffe3b1512b6d7d3e93ba392fb4e3a82547",
+   "size": 73075
   },
   {
    "name": "stop.ps1",
@@ -24,8 +24,8 @@
   {
    "name": "사용법.txt",
    "path": "app/usage.txt",
-   "sha256": "0b28681a133e787e63f96a250c5d0bcc1ce6b1ac16c52e82b62de2cbdebd474e",
-   "size": 27245
+   "sha256": "0aea35114ed24251c6d9d43bbcff73b93efc2ae2a02ebefe3b715f50073c92fb",
+   "size": 27574
   },
   {
    "name": "app.ico",
@@ -34,5 +34,5 @@
    "size": 19272
   }
  ],
- "label": "v0.95"
+ "label": "v0.96"
 }
