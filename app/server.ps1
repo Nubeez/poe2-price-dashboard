@@ -5,8 +5,8 @@
 # -Hidden: 바탕화면 바로가기로 켤 때(검은 창 없이). 오류는 알림 창으로, 기록은 %LOCALAPPDATA%\POE2시세대시보드\logs 에 남깁니다.
 param([switch]$Hidden, [int]$ReloadFrom = 0)   # -ReloadFrom: 자동 업데이트로 다시 켤 때 이전 포트. 같은 포트면 기존 화면이 스스로 새로고침하므로 새 창을 안 엶
 $ErrorActionPreference = 'Stop'
-$appVer = 'v0.97'   # 화면에 보이는 버전
-$appBuild = 40      # 업데이트 비교용 정수(manifest.version = v<build>), 올리기만 할 것
+$appVer = 'v0.98'   # 화면에 보이는 버전
+$appBuild = 41      # 업데이트 비교용 정수(manifest.version = v<build>), 올리기만 할 것
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 # v0.80 거래소 속도: POST 할 때 '100-continue' 답을 0.35초 기다리던 것과 작은 패킷 묶어 보내기(Nagle)를 끔
 [Net.ServicePointManager]::Expect100Continue = $false
@@ -258,17 +258,22 @@ function Apply-RateHeaders($h, [int]$code) {
 $tradeSeq = -1; $tradeCancel = $false; $curRid = 0; $cancelRid = 0
 function Trade-Cancelled { return ($script:tradeSeq -ge 0 -and (($script:curRid -gt 0 -and $script:cancelRid -ge $script:curRid) -or $script:clipSeq -ne $script:tradeSeq)) }
 function Cancel-Upto($ctx) { $b = Read-Body $ctx; $r = 0; if ($b) { [void][long]::TryParse([string]$b.rid, [ref]$r) }; if ($r -gt $script:cancelRid) { $script:cancelRid = $r } }
-# 거래소를 기다리는 동안 들어온 대시보드 요청 중 가벼운 것(취소, 새 복사 기다리기)만 바로 처리. 나머지는 그대로 두면 검색이 끝난 뒤 처리됨
+# 거래소를 기다리는 동안 들어온 대시보드 요청: 가벼운 것(취소, 새 복사 기다리기)은 바로 처리하고,
+# 나머지(저장·시세 등)는 줄에 세워 두었다가 검색이 끝난 뒤 순서대로 처리 → 앞에 다른 요청이 있어도 취소가 묻히지 않음
+$deferred = New-Object System.Collections.ArrayList
 function Side-Requests {
-  $p = $script:pending
-  if (-not $p -or -not $p.IsCompleted -or $p.IsFaulted) { return }
-  $ctx = $p.Result; $path = $ctx.Request.Url.AbsolutePath
-  if (-not ($path -eq '/api/clip' -or ($path -eq '/api/trade/cancel' -and $ctx.Request.HttpMethod -eq 'POST'))) { return }
-  $script:pending = $listener.GetContextAsync()
-  if (-not (Host-Ok $ctx) -or -not (Is-OwnPage $ctx)) { Send $ctx 403 'application/json; charset=utf-8' $utf8.GetBytes('{"ok":false,"error":"token"}'); return }
-  $script:lastActive = Get-Date
-  if ($path -eq '/api/clip') { Clip-Request $ctx }
-  else { Cancel-Upto $ctx; $script:tradeCancel = $true; Send $ctx 200 'application/json; charset=utf-8' $utf8.GetBytes('{"ok":true}') }
+  for ($n = 0; $n -lt 20; $n++) {
+    $p = $script:pending
+    if (-not $p -or -not $p.IsCompleted -or $p.IsFaulted) { return }
+    $ctx = $p.Result
+    $script:pending = $listener.GetContextAsync()
+    $path = $ctx.Request.Url.AbsolutePath
+    if (-not ($path -eq '/api/clip' -or ($path -eq '/api/trade/cancel' -and $ctx.Request.HttpMethod -eq 'POST'))) { [void]$deferred.Add($ctx); continue }
+    if (-not (Host-Ok $ctx) -or -not (Is-OwnPage $ctx)) { Send $ctx 403 'application/json; charset=utf-8' $utf8.GetBytes('{"ok":false,"error":"token"}'); continue }
+    $script:lastActive = Get-Date
+    if ($path -eq '/api/clip') { Clip-Request $ctx }
+    else { Cancel-Upto $ctx; $script:tradeCancel = $true; Send $ctx 200 'application/json; charset=utf-8' $utf8.GetBytes('{"ok":true}') }
+  }
 }
 
 function Trade-Call([string]$method, [string]$url, [string]$body, $sess) {
@@ -1014,7 +1019,9 @@ $quitNow = $false; $lastActive = Get-Date
 $idleHours = 2   # 창 없이 켜졌을 때, 대시보드 화면도 Ctrl+C 도 2시간 동안 없으면 저절로 꺼짐 (브라우저를 닫고 잊었을 때 대비)
 try {
   :main while ($listener.IsListening) {
-    if (-not $pending) { $pending = $listener.GetContextAsync() }   # 거래소를 기다리는 동안 Side-Requests가 이미 다음 요청을 받아 둘 수 있음
+    if ($deferred.Count -gt 0) { $ctx = $deferred[0]; $deferred.RemoveAt(0) }   # 거래소를 기다리는 동안 줄 세워 둔 요청 먼저
+    else {
+    if (-not $pending) { $pending = $listener.GetContextAsync() }
     while (-not $pending.AsyncWaitHandle.WaitOne(50)) {
       if ($Hidden -and ((Get-Date) - $lastActive).TotalHours -ge $idleHours -and $login.state -notin @('opening', 'waiting', 'checking')) {
         Write-Host ("  [{0:HH:mm:ss}] {1}시간 동안 대시보드 화면 연결이 없어 저절로 꺼요." -f (Get-Date), $idleHours)
@@ -1029,6 +1036,7 @@ try {
       Warm-Kakao
     }
     $ctx = $pending.Result; $pending = $listener.GetContextAsync()   # 다음 요청을 미리 받아 둠 → 거래소를 기다리는 동안 Side-Requests가 취소를 볼 수 있음
+    }
     try {
       $path = $ctx.Request.Url.AbsolutePath
       if (-not (Host-Ok $ctx)) { Send $ctx 403 'text/plain' $utf8.GetBytes('forbidden'); continue }
