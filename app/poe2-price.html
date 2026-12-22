@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>POE2 시세 판독기 v0.991</title>
+<title>POE2 시세 판독기 v0.992</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://cdn.jsdelivr.net; font-src https://cdn.jsdelivr.net; img-src https: data:; media-src data:; connect-src 'self' https://poe.ninja; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css" integrity="sha384-uR1wgObmx89ZQ4VVXHdzjbDJZ1PvBK01K+E3GebmaBKdZ87qRJvBWPoPbzWeEd5T" crossorigin="anonymous">
@@ -290,7 +290,8 @@ a.btn{text-decoration:none;color:inherit}
 .pw input{width:70px;background:var(--panel-2);border:1px solid var(--line);border-radius:7px;padding:4px 8px;font-size:13px;font-variant-numeric:tabular-nums;color:var(--text)}
 .pw select{background:var(--panel-2);border:1px solid var(--line);border-radius:7px;padding:4px 6px;font-size:12.5px;color:var(--text)}
 .pw .pws.hit{color:var(--good);font-weight:600}
-.pw .pws.err{color:var(--warn)}
+.pup{margin-top:8px;font-size:12.5px}.pup p{margin:4px 0}.pup table{width:100%;border-collapse:collapse;margin-top:4px}.pup th,.pup td{padding:4px 6px;border-bottom:1px solid var(--line);text-align:left}.pup th.r,.pup td.r{text-align:right}.pup .good{color:var(--good)}.pup tr.has-tip{cursor:help}
+.pw .pws.err,.pup .pws.err{color:var(--warn)}
 .tbrief .pwb{font-size:11.5px;color:var(--faint)} .tbrief .pwb.hit{color:var(--good);font-weight:600}
 .pwhit{margin:10px 0 0;padding:9px 12px;border:1px solid var(--line-2);border-left:3px solid var(--good);border-radius:8px;background:var(--panel-2);font-size:13px;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
 .tag.shop{color:var(--good);border-color:color-mix(in srgb,var(--good) 45%,transparent)}
@@ -408,7 +409,7 @@ body.tgt-flash .tgt{animation:tflash 1.2s ease-out 2}
 </head>
 <body>
 <header class="bar">
-  <div class="brand"><svg class="i" viewBox="0 0 24 24" style="color:var(--accent)"><path d="M12 2 4 7v10l8 5 8-5V7z"/><path d="m12 7 4 2.5v5L12 17l-4-2.5v-5z"/></svg>POE2 시세 판독기<span class="ver" id="verLbl">v0.991</span><button class="chgbtn" id="chgBtn" type="button">업데이트 내역 보기</button></div>
+  <div class="brand"><svg class="i" viewBox="0 0 24 24" style="color:var(--accent)"><path d="M12 2 4 7v10l8 5 8-5V7z"/><path d="m12 7 4 2.5v5L12 17l-4-2.5v-5z"/></svg>POE2 시세 판독기<span class="ver" id="verLbl">v0.992</span><button class="chgbtn" id="chgBtn" type="button">업데이트 내역 보기</button></div>
   <label class="field">리그 <select id="league" aria-label="리그 선택"><option>불러오는 중…</option></select></label>
   <span class="clipchip" id="clipchip" title="게임에서 Ctrl+C로 복사한 아이템을 자동으로 받아요">Ctrl+C 자동 받기</span>
   <button class="btn conn" id="connBtn" type="button"><span class="dot" id="connDot"></span><span id="connLabel">카카오 로그인 연결</span></button>
@@ -2361,8 +2362,139 @@ function watchHtml(p){
   }
   return '<div class="pw" data-pw="' + esc(k) + '"><span>가격 알림</span><input type="number" min="0" step="any" inputmode="decimal" data-pw-max value="' + (w.max != null ? w.max : '') + '" placeholder="최대" aria-label="이 가격 이하로 올라오면 알림">' +
     '<select data-pw-cur aria-label="화폐">' + WCUR.map(function(c){ return '<option value="' + c[0] + '"' + ((w.cur || 'exalted') === c[0] ? ' selected' : '') + '>' + c[1] + '</option>'; }).join('') + '</select><span>이하로 올라오면</span>' +
-    '<button class="btn sm' + (w.on ? ' primary' : '') + '" type="button" data-pw-on aria-pressed="' + (w.on ? 'true' : 'false') + '">' + (w.on ? '알림 끄기' : '알림 켜기') + '</button>' + st + '</div>';
+    '<button class="btn sm' + (w.on ? ' primary' : '') + '" type="button" data-pw-on aria-pressed="' + (w.on ? 'true' : 'false') + '">' + (w.on ? '알림 끄기' : '알림 켜기') + '</button>' + st +
+    '<button class="btn sm" type="button" data-up title="이 가격 이하에서 지금 낀 템보다 목표에 가까운 매물을 싼 순서로 찾아요 (가격을 비우면 예산 없이)">' + (upg[k] && upg[k].loading ? '찾는 중…' : '이 가격 안에서 업그레이드 찾기') + '</button></div>' + upgHtml(p);
 }
+/* v0.992 부위별 업그레이드 매물 찾기: 지금 낀 템보다 목표에 가까운 매물을 예산 안에서 싼 순서로.
+   거래소 「가중치 합」 조건(생명력·저항·능력치는 고정 옵션까지 더한 합계 옵션)으로 지금 템보다 높은 것만 찾고,
+   받은 매물은 장비 계획과 같은 방식(목표 %)으로 다시 매겨서 지금보다 나은 것만 보여 줌 */
+var UPG_CAT = { body: 'armour.chest', helmet: 'armour.helmet', gloves: 'armour.gloves', boots: 'armour.boots', shield: 'armour.shield', focus: 'armour.focus', quiver: 'armour.quiver',
+  buckler: 'armour.buckler', ring: 'accessory.ring', amulet: 'accessory.amulet', belt: 'accessory.belt' };
+// 장비 계획 옵션 이름 → 카카오 거래소 합계(pseudo) 옵션, 가중치는 targetScore와 같은 비율(×10)
+var UPG_PSEUDO = { '최대 생명력': ['pseudo.pseudo_total_life', 2, function(s){ return s.life; }], '최대 마나': ['pseudo.pseudo_total_mana', 1, function(s){ return s.mana; }],
+  '화염 저항': ['pseudo.pseudo_total_fire_resistance', 5, function(s){ return s.res.fire; }], '냉기 저항': ['pseudo.pseudo_total_cold_resistance', 5, function(s){ return s.res.cold; }],
+  '번개 저항': ['pseudo.pseudo_total_lightning_resistance', 5, function(s){ return s.res.lightning; }], '카오스 저항': ['pseudo.pseudo_total_chaos_resistance', 6, function(s){ return s.res.chaos; }],
+  '힘': ['pseudo.pseudo_total_strength', 2, function(s){ return s.attr.str; }], '민첩': ['pseudo.pseudo_total_dexterity', 2, function(s){ return s.attr.dex; }],
+  '지능': ['pseudo.pseudo_total_intelligence', 2, function(s){ return s.attr.int; }], '이동 속도': ['pseudo.pseudo_increased_movement_speed', 20, function(s){ return s.ms; }] };
+var upg = {};
+function upgCat(g){ return UPG_CAT[g] || (C.isWeaponGroup(g) ? 'weapon.' + g : null); }
+function upgQuery(p, max, cur){
+  var T = p.T, g = p.x.g, cat = upgCat(g), A = C.itemStats(T), W = p.wornIt ? C.itemStats(p.wornIt) : null, conds = [];
+  var q = { status: { option: tStat() }, filters: { type_filters: { filters: {} }, trade_filters: { filters: {} } }, stats: [] };
+  if (max > 0) { q.filters.trade_filters.filters.price = { max: max, option: cur || 'exalted' }; conds.push(fmt(max) + ' ' + curKo(cur || 'exalted') + ' 이하'); }
+  if (p.x.rarity === 'unique') {   // 고유 목표: 그 고유를 예산 안에서
+    var base = planQuery(T); if (!base) return null;
+    base.query.filters = q.filters; base.query.status = q.status; return { q: base, cond: conds.concat(['같은 고유']).join(' · ') };
+  }
+  if (!cat) return null;
+  q.filters.type_filters.filters.category = { option: cat }; q.filters.type_filters.filters.rarity = { option: 'nonunique' };
+  conds.unshift(C.GROUP_KO[g] || g);
+  if (A.weapon) {   // 무기: 지금 무기보다 DPS 높은 것
+    var d = Math.max(1, Math.floor((W && W.dps ? W.dps * 1.03 : A.dps * 0.6)));
+    q.filters.equipment_filters = { filters: { dps: { min: d } } }; conds.push('DPS ' + d + ' 이상');
+    return { q: { query: q, sort: { price: 'asc' } }, cond: conds.join(' · ') };
+  }
+  var rows = (p.r && !p.r.same && p.r.rows && p.r.rows.length ? p.r.rows : p.rows), ws = [], seen = {};
+  rows.forEach(function(r){
+    var m = UPG_PSEUDO[r.label], t = r.t2 != null ? r.t2 : r.t; if (!m || !(t > 0) || seen[m[0]]) return;
+    seen[m[0]] = 1; ws.push({ id: m[0], w: m[1], get: m[2], t: t, label: r.label });
+  });
+  // 합계 옵션이 없는 것(스킬 레벨·정신력·피해 옵션): 목표 템의 그 옵션 줄을 거래소 옵션으로 바꿔서
+  var ts = typeof tstats !== 'undefined' && tstats ? tstats : {}, idx = isEnItem(T) ? ts.en : ts.ko;
+  if (idx) C.rareStats(T, idx).forEach(function(s){
+    if (seen[s.id] || !(s.value > 0)) return;
+    var f = C.itemStats({ ok: true, props: [], groups: [], mods: [{ text: s.text }], rarity: 'rare', cls: '' }), sk = Object.keys(f.skills)[0], e = null;
+    if (sk) e = { w: 120, get: function(x){ return x.skills[sk] || 0; }, label: '스킬 레벨' };
+    else if (f.spirit) e = { w: 2, get: function(x){ return x.spirit; }, label: '정신력' };
+    else if (f.incPhys) e = { w: 10, get: function(x){ return x.incPhys; }, label: '물리 피해 증가' };
+    else if (f.aspInc) e = { w: 20, get: function(x){ return x.aspInc; }, label: '공격 속도 증가' };
+    else if (f.critInc) e = { w: 5, get: function(x){ return x.critInc; }, label: '치명타 확률 증가' };
+    else if (f.critDmg) e = { w: 10, get: function(x){ return x.critDmg; }, label: '치명타 피해 보너스' };
+    if (!e) return;
+    seen[s.id] = 1; e.id = s.id; e.t = s.value; ws.push(e);
+  });
+  // 방어구 방어 수치: 목표의 60% 이상 (에너지 보호막 목표에 방어도 템이 섞이지 않게)
+  var ef = {};
+  [['es', 'es', '에너지 보호막'], ['armour', 'ar', '방어도'], ['evasion', 'ev', '회피']].forEach(function(x){
+    if (A[x[0]] > 0 && rows.some(function(r){ return r.label === x[2]; })) { ef[x[1]] = { min: Math.floor(A[x[0]] * 0.6) }; conds.push(x[2] + ' ' + ef[x[1]].min + ' 이상'); }
+  });
+  if (Object.keys(ef).length) q.filters.equipment_filters = { filters: ef };
+  if (!ws.length) return Object.keys(ef).length ? { q: { query: q, sort: { price: 'asc' } }, cond: conds.join(' · ') } : null;
+  var tsum = 0, wsum = 0;
+  ws.forEach(function(e){ tsum += e.w * e.t; if (W) wsum += e.w * (e.get(W) || 0); });
+  var min = Math.round(W ? wsum + Math.max(5, tsum * 0.03) : tsum * 0.4);
+  q.stats = [{ type: 'weight', value: { min: min }, filters: ws.map(function(e){ return { id: e.id, value: { weight: e.w } }; }) }];
+  conds.push(ws.map(function(e){ return e.label; }).join('·') + ' 합이 ' + (W ? '지금 템보다 높은 것' : '목표의 40% 이상'));
+  return { q: { query: q, sort: { price: 'asc' } }, cond: conds.join(' · ') };
+}
+// 매물(서버가 준 tip) → 점수 매길 템 모양
+function tipItem(t){
+  var x = t.ext || {}, props = [], mods = [];
+  if (+x.pdps || +x.edps) { if (+x.pdps) props.push({ text: '물리 피해: ' + x.pdps + '-' + x.pdps }); if (+x.edps) props.push({ text: '화염 피해: ' + x.edps + '-' + x.edps }); props.push({ text: '초당 공격 횟수: 1' }); }
+  if (+x.ar) props.push({ text: '방어도: ' + Math.round(x.ar) }); if (+x.ev) props.push({ text: '회피: ' + Math.round(x.ev) }); if (+x.es) props.push({ text: '에너지 보호막: ' + Math.round(x.es) });
+  TIP_GROUPS.forEach(function(g){ [].concat((t.mods || {})[g[0]] || []).forEach(function(s){ mods.push({ text: tipText(s), tags: g[0] === 'implicitMods' ? ['implicit'] : [] }); }); });
+  return { ok: true, rarity: 'rare', props: props, groups: [], mods: mods, cls: '', req: '' };
+}
+function upgScore(p, l){
+  if (!l.tip) return null;
+  var r; try { r = C.targetScore(p.T, tipItem(l.tip)); } catch (e) { return null; }
+  var po = { r: r, wornIt: p.wornIt, key: p.key, T: p.T, pct: r.pct }; meAdjust(po);
+  return { pct: po.pct, gain: r.rows.filter(function(x){ var c0 = p.r && p.r.rows ? (p.r.rows.filter(function(y){ return y.label === x.label; })[0] || {}).c || 0 : 0; return (x.c || 0) > c0 + 1e-9 && (x.t2 == null || x.t2 > 0); }).map(function(x){ return x.label; }) };
+}
+function upgRun(p, max, cur){
+  var k = watchKey(p.x), u = upg[k] = { loading: true };
+  if (!viaLocal || !state.league) { u.loading = false; u.err = '실행 창(검은 창)으로 연 대시보드에서만 찾을 수 있어요'; drawTgt(); return; }
+  if (!kakao.set) { u.loading = false; u.err = '카카오 로그인을 먼저 연결해 주세요'; drawTgt(); return; }
+  if (p.x.rarity !== 'unique' && !tstats.ko) loadStats();
+  var b = upgQuery(p, max, cur);
+  if (!b) { u.loading = false; u.err = '이 부위는 거래소 조건으로 바꿀 옵션이 없어요'; drawTgt(); return; }
+  u.cond = b.cond; drawTgt();
+  var t0 = Date.now();
+  tradeApi('POST', 'search', { league: state.league, q: JSON.stringify(b.q) }).then(function(j){
+    if (upg[k] !== u) return;
+    u.loading = false; u.took = Date.now() - t0;
+    if (!j || !j.ok) { u.err = j && j.error === 'stale' ? '다른 검색이 먼저라 멈췄어요. 다시 눌러 주세요' : j && j.error === 'rate' ? '거래소 요청 한도라 ' + (j.retryAfter || 60) + '초 뒤에 다시 눌러 주세요' : j && (j.error === 'auth' || j.error === 'nosession') ? '카카오 로그인이 풀렸어요' : '거래소가 답하지 않았어요' + (j && j.message ? ' (' + j.message + ')' : ''); drawTgt(); return; }
+    u.total = j.total; u.id = j.id; u.at = Date.now(); u.list = []; u.worse = 0;
+    (j.listings || []).forEach(function(l){
+      var s = p.x.rarity === 'unique' ? { pct: null, gain: [] } : upgScore(p, l);
+      if (s && s.pct != null && p.worn && p.pct != null && s.pct <= p.pct) { u.worse++; return; }
+      l.up = s; u.list.push(l);
+    });
+    drawTgt();
+  }, function(){ if (upg[k] !== u) return; u.loading = false; u.err = '실행 창과 연결하지 못했어요'; drawTgt(); });
+}
+function upgHtml(p){
+  var u = upg[watchKey(p.x)]; if (!u) return '';
+  var k = watchKey(p.x), h = '<div class="pup" data-upk="' + esc(k) + '">';
+  if (u.cond) h += '<p class="mut">찾는 조건: ' + esc(u.cond) + '</p>';
+  if (u.loading) return h + '<p class="mut">카카오 거래소에서 찾는 중…</p></div>';
+  if (u.err) return h + '<p class="pws err">' + esc(u.err) + '</p></div>';
+  var link = tradeLink(u.id);
+  h += '<p class="mut">' + (u.total || 0) + '개 중 싼 것 ' + (u.list.length + u.worse) + '개를 받아 ' + (p.worn ? '지금(' + (p.pct == null ? '–' : p.pct + '%') + ')보다 나은 ' + u.list.length + '개' : u.list.length + '개') + (u.took ? ' · ' + (u.took / 1000).toFixed(1) + '초' : '') +
+    (link ? ' <a class="btn sm" href="' + esc(link) + '" target="poe2trade" rel="noopener">거래소에서 전체 보기</a>' : '') + '</p>';
+  if (!u.list.length) return h + '<p class="mut">' + (u.total ? '받은 매물은 목표 기준으로 지금 템보다 낫지 않았어요. 예산을 올리거나 거래소에서 전체를 보세요.' : '조건에 맞는 매물이 없어요. 예산을 올려 보세요.') + '</p></div>';
+  return h + '<table><thead><tr><th class="r">가격</th><th>목표 대비</th><th>더 좋아지는 것</th><th>판매자</th></tr></thead><tbody>' + u.list.map(function(r, i){
+    var s = r.up || {};
+    return '<tr' + (r.tip ? ' class="has-tip" data-utip="' + i + '" tabindex="0"' : '') + '><td class="r num">' + fmt(r.amount) + ' <span class="mut">' + esc(curKo(r.currency)) + '</span>' + (r.corrupted ? '<span class="tag">타락</span>' : '') + '</td><td class="num">' +
+      (s.pct == null ? '–' : '<b>' + s.pct + '%</b>' + (p.worn && p.pct != null ? ' <span class="good">+' + (s.pct - p.pct) + '</span>' : '')) + '</td><td>' + esc((s.gain || []).slice(0, 4).join(', ')) + '</td><td class="mut">' + esc(r.account) + ' · ' + esc(agoIso(r.indexed)) + '</td></tr>';
+  }).join('') + '</tbody></table></div>';
+}
+(function(){
+  var box = $('tgtBody'); if (!box) return;
+  box.addEventListener('click', function(ev){
+    var b = ev.target && ev.target.closest ? ev.target.closest('[data-up]') : null; if (!b) return;
+    var row = b.closest('[data-pw]'), k = row.getAttribute('data-pw'), p = null;
+    try { p = planSlots().filter(function(x){ return watchKey(x.x) === k; })[0]; } catch (e) {}
+    if (!p) return;
+    var v = parseFloat(row.querySelector('[data-pw-max]').value);
+    upgRun(p, v > 0 ? v : 0, row.querySelector('[data-pw-cur]').value);
+  });
+  function tipRow(ev){ var tr = ev.target && ev.target.closest ? ev.target.closest('tr[data-utip]') : null; if (!tr) return null; var u = upg[tr.closest('[data-upk]').getAttribute('data-upk')]; return u && u.list ? { tr: tr, r: u.list[+tr.getAttribute('data-utip')] } : null; }
+  box.addEventListener('mouseover', function(ev){ var x = tipRow(ev); if (x) showListingTip(x.tr, x.r); });
+  box.addEventListener('focusin', function(ev){ var x = tipRow(ev); if (x) showListingTip(x.tr, x.r); });
+  box.addEventListener('mouseout', function(ev){ if (tipRow(ev)) hideListingTip(); });
+  box.addEventListener('focusout', function(ev){ if (tipRow(ev)) hideListingTip(); });
+})();
 function watchBrief(p){ var w = watch[watchKey(p.x)]; if (!w || !w.on) return ''; return w.hit ? '<span class="pwb hit">싸게 나옴</span>' : '<span class="pwb">알림 켬</span>'; }
 function watchAlertHtml(){
   var a = wstate.alert; if (!a) return '';
@@ -2475,6 +2607,7 @@ if (tgt.items.length && viaLocal) setTimeout(function(){ if (!tstats.ko && !tsta
 
 /* ---------- 업데이트 내역 ([업데이트 내역 보기] 버튼) ---------- */
 var CHANGES = [
+  ['v0.992', '2026-12-22', ['장비 계획 부위마다 [이 가격 안에서 업그레이드 찾기]: 가격 알림 칸에 넣은 가격 이하에서, 지금 낀 템보다 목표에 가까운 매물을 싼 순서로 바로 보여 줌 (목표 몇 %인지, 무엇이 좋아지는지, 마우스를 올리면 옵션)', '생명력·저항·능력치는 고정 옵션까지 더한 합계로 찾고, 내 캐릭터 수치에서 이미 넘치는 저항은 빼고 셈']],
   ['v0.991', '2026-12-21', ['가끔 검색이 수십 초 멈추고 그동안 Ctrl+C도 안 뜨던 것 고침: 카카오가 말없이 끊어 둔 오래된 연결에 요청을 보내며 멈췄어요. 이제 기다리는 동안에도 Ctrl+C·[지우기]를 받고, 8초 안에 연결이 안 잡히면 새 연결로 다시 보냄', '쉬던 연결은 10분이 아니라 50초 뒤에 버리고 새로 연결']],
   ['v0.99', '2026-12-21', ['거래소 검색 사이 1.5초 쉬던 것을 0.3초로 줄임 (실제 요청 한도는 거래소가 알려 주는 값으로 계속 지킴). 템을 연달아 복사하거나 희귀 템을 조건 줄여 다시 찾을 때 1~3초 빨라짐']],
   ['v0.98', '2026-12-21', ['[지우기] 검색 취소가 안 먹히던 것 고침: 지우기 때 화면이 함께 보내는 저장 요청이 취소보다 앞에 걸려 있었어요']],
@@ -2675,7 +2808,7 @@ function render(m, silent){
   });
   bindFix();
   if (liveKey) startLive(it, m.base, liveKey, silent); else { live.key = null; live.item = null; clearTimeout(live.timer); live.token++; }
-  document.title = it.ko + (main ? ' · ' + fmt(main.value) + ' ' + cur : '') + ' | POE2 시세 v0.991';
+  document.title = it.ko + (main ? ' · ' + fmt(main.value) + ' ' + cur : '') + ' | POE2 시세 v0.992';
   if (!silent && main) addHistory(it, m.base || main.baseType, main);
 }
 
@@ -2963,8 +3096,9 @@ function listingTipHtml(r){
   if (r.corrupted) h += '<div class="lt-cor">타락</div>';
   return h;
 }
-function showListingTip(tr){
-  var d = live.data, r = d && d.listings && d.listings[+tr.dataset.tip]; if (!r || !r.tip) return;
+function showListingTip(tr, r){
+  if (!r) { var d = live.data; r = d && d.listings && d.listings[+tr.dataset.tip]; }
+  if (!r || !r.tip) return;
   var el = $('listingTip');
   if (!el) { el = document.createElement('div'); el.id = 'listingTip'; el.className = 'ltip'; el.setAttribute('role', 'tooltip'); document.body.appendChild(el); }
   el.innerHTML = listingTipHtml(r); el.hidden = false;
@@ -3139,7 +3273,7 @@ $('quitBtn').addEventListener('click', function(){
     tokenLost = true; clearInterval(clip.timer); lwStop();
     document.body.innerHTML = '<section class="gate"><div class="gate-card" style="text-align:center"><h1>프로그램을 껐어요</h1>' +
       '<p class="lead" style="margin:0">다시 켜려면 바탕화면이나 시작 메뉴의 <b>POE2 시세 대시보드</b>를 실행하세요. 이 탭은 닫아도 돼요.</p></div></section>';
-    document.title = 'POE2 시세 판독기 v0.991 (꺼짐)';
+    document.title = 'POE2 시세 판독기 v0.992 (꺼짐)';
   });
 });
 var TEST_Q = JSON.stringify({ query: { status: { option: 'online' }, type: '신성한 오브' }, sort: { price: 'asc' } });

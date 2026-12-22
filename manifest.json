@@ -1,18 +1,18 @@
 {
- "version": "v43",
- "date": "2026-12-21",
- "notes": "- 가끔 검색이 수십 초 멈추던 것 고침 (끊긴 연결)",
+ "version": "v44",
+ "date": "2026-12-22",
+ "notes": "- 장비 계획: 부위별 [이 가격 안에서 업그레이드 찾기] (예산 안에서 지금 템보다 나은 매물을 싼 순서로)",
  "files": [
   {
    "name": "poe2-price.html",
    "path": "app/poe2-price.html",
-   "sha256": "33543978afc1baec2cbd11c6d4755106697e2bc3ea586a3e86f73e91cc5a9a8c",
-   "size": 579869
+   "sha256": "3eaac8a520d9dbc2d8f843f3629236b3e8ae3e7e4edde6bce4a048f1f00f984c",
+   "size": 593119
   },
   {
    "name": "server.ps1",
    "path": "app/server.ps1",
-   "sha256": "0986bbb1b33c888a64655887d6002895d61f65442fb917c6cdaefdb019ff2429",
+   "sha256": "449825b4f3c2a80a4476a470e34fa2df352504e083252ce867a94a578d0b4cfb",
    "size": 78305
   },
   {
@@ -24,8 +24,8 @@
   {
    "name": "사용법.txt",
    "path": "app/usage.txt",
-   "sha256": "afff83e7436710a3ea2a58be2a13972cff0f4bda713d3c67303b953e3ac00cde",
-   "size": 28999
+   "sha256": "ecb07e74e8c61492b576115ec03726fcb4ee6ca4f0558c6d508b00f07db6cccf",
+   "size": 29474
   },
   {
    "name": "app.ico",
@@ -34,5 +34,5 @@
    "size": 19272
   }
  ],
- "label": "v0.991"
+ "label": "v0.992"
 }
